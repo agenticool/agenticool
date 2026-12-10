@@ -16,6 +16,7 @@ export default [
       '.codex/worktrees/**',
       '**/*.local.md',
       'coverage/**',
+      'dist/**',
       // release-please writes the changelogs.
       '**/CHANGELOG.md',
     ],

@@ -13,6 +13,34 @@ Shared, deterministic workflow tooling for GitHub repositories that use Claude C
 
 A repository's `.agents/policy.json` needs only `binding.features`. Model, effort, role, and rubric defaults ship with the packages, and a repository may override them there. The repository comes from the `origin` remote.
 
+## Container reconciliation action
+
+The root `action.yml` closes a native issue container when all its direct children are closed and reopens it when any child is open. Issue close and reopen events walk every ancestor in the same run. Scheduled and manual runs sweep open issues and repair their ancestors, including closed containers with open descendants. The action uses the same rules as `agenticool-dispatch containers` and needs no project board or policy file.
+
+Use a GitHub-hosted Ubuntu runner, which includes the GitHub CLI (`gh`). Self-hosted runners must provide `gh` on `PATH`. GitHub supplies the Node 24 action runtime; consumers need no checkout, npm installation, or Node setup. The `token` input defaults to `${{ github.token }}` and requires `issues: write`. Changes made with this token do not trigger further issue workflows, so the action updates the full ancestor chain itself.
+
+```yaml
+name: Reconcile containers
+on:
+  issues:
+    types: [closed, reopened]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  issues: write
+concurrency:
+  group: reconcile-containers
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: agenticool/agenticool@main
+```
+
+Pin `uses` to a reviewed commit SHA for production. The action artifact is `action.yml` plus `dist/`, containing the bundled JavaScript dependencies and core JSON resources. Maintainers run `npm run action:build` after changing its source; `npm run check` verifies that the committed bundle matches. The dispatch CLI remains available as a separate caller.
+
 ## Pull request checks
 
 Besides `npm run check`, two workflows in `.github/workflows/` check this repository's own pull requests:

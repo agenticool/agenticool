@@ -1,0 +1,10 @@
+name: Reconcile issue containers
+description: Close completed native issue containers and reopen ancestors with open children.
+inputs:
+  token:
+    description: GitHub token with issues write permission for this repository.
+    required: true
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: dist/containers.mjs
