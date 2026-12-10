@@ -1,0 +1,10 @@
+name: Check agent file freshness
+description: Check generated agent definitions and synced files at the workflow revision.
+inputs:
+  token:
+    description: GitHub token with contents read permission for this repository.
+    required: true
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: dist/check.mjs

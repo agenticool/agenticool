@@ -41,6 +41,10 @@ jobs:
 
 Pin `uses` to a reviewed commit SHA for production. The action artifact is `action.yml` plus `dist/`, containing the bundled JavaScript dependencies and core JSON resources. Maintainers run `npm run action:build` after changing its source; `npm run check` verifies that the committed bundle matches. The dispatch CLI remains available as a separate caller.
 
+## Agent file freshness action
+
+[`freshness/action.yml`](freshness) checks generated and synced agent files at the consumer workflow revision with `contents: read`. It includes its own checkout and bundled Node 24 runtime, so one action step needs no caller setup. See the [workflow and artifact contract](freshness/README.md).
+
 ## Pull request checks
 
 Besides `npm run check`, two workflows in `.github/workflows/` check this repository's own pull requests:

@@ -17,6 +17,9 @@ export default [
       '**/*.local.md',
       'coverage/**',
       'dist/**',
+      'freshness/dist/**',
+      'freshness/sources/**',
+      'freshness/templates/**',
       // release-please writes the changelogs.
       '**/CHANGELOG.md',
     ],
