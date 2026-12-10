@@ -48,7 +48,7 @@ Walks the changed issue's native parent chain in one run. A container closes wit
 
 `--sweep` checks every open issue and its ancestors, closing finished containers and reopening ancestors with open children. Lists are paginated. `--repo` defaults to the origin remote. The command prints each changed container's URL and state and exits nonzero on an API failure.
 
-`dispatch-containers.yml`, written by `agenticool-agents sync`, runs the reusable `_dispatch-containers.yml` workflow on issue close/reopen events, a daily sweep, or manual dispatch. It uses `GITHUB_TOKEN`. External callers install the latest published Dispatch package independently of the Agents release. All runs share one concurrency group so ancestor writes are serialized. A single run handles the whole ancestor chain because events from `GITHUB_TOKEN` do not start further workflow runs.
+`dispatch-containers.yml`, written by `agenticool-agents sync`, runs the reusable `_dispatch-containers.yml` workflow on issue close/reopen events, a daily sweep, or manual dispatch. It uses `GITHUB_TOKEN`. External callers install the latest published Dispatch package independently of the Agents release. All runs share one concurrency group with `queue: max`, which serializes ancestor writes and keeps up to 100 pending runs. A single run handles the whole ancestor chain because events from `GITHUB_TOKEN` do not start further workflow runs.
 
 ## Exports
 

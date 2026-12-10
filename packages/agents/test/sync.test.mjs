@@ -623,6 +623,7 @@ test('container callers use only GITHUB_TOKEN and select hosted or pinned dispat
     assert.match(text, /types: \[closed, reopened\]/);
     assert.match(text, /issues: write/);
     assert.match(text, /group: dispatch-containers/);
+    assert.match(text, /queue: max/);
     assert.doesNotMatch(text, /secrets:|project_token/);
     if (repository === 'agenticool/agenticool') {
       assert.match(

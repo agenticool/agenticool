@@ -14,6 +14,7 @@ permissions:
 
 concurrency:
   group: dispatch-containers
+  queue: max
   cancel-in-progress: false
 
 jobs:
