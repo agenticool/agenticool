@@ -184,9 +184,27 @@ export const POINTERS = {
  * @param {string} pointer
  */
 function markdownPointer(text, pointer) {
-  return text.split(/\r?\n/).some((line) => line.trim() === pointer)
-    ? text
-    : `${pointer}\n${text ? `\n${text}` : ''}`;
+  let fence = '';
+  for (const line of text.split(/\r?\n/)) {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (
+        marker &&
+        marker[1][0] === fence[0] &&
+        marker[1].length >= fence.length &&
+        !marker[2].trim()
+      )
+        fence = '';
+      continue;
+    }
+    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
+      fence = marker[1];
+      continue;
+    }
+    // Indented code and fenced examples cannot load a Claude import.
+    if (!/^(?: {4}|\t)/.test(line) && line.trim() === pointer) return text;
+  }
+  return `${pointer}\n${text ? `\n${text}` : ''}`;
 }
 
 /** @param {string} text */

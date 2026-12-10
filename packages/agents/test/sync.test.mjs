@@ -291,6 +291,28 @@ test('sync restores pointers and preserves repository text byte for byte', () =>
   );
 });
 
+test('pointer examples in code do not replace active pointers', () => {
+  for (const [path, pointer] of Object.entries(POINTERS)) {
+    for (const example of [
+      `# Example\n\n\`\`\`md\n${pointer}\n\`\`\`\n`,
+      `~~~markdown\n${pointer}\n~~~\n`,
+      `\`\`\`\`\n\`\`\`\n${pointer}\n\`\`\`\`\n`,
+      `    ${pointer}\n`,
+      `\t${pointer}\n`,
+    ]) {
+      const base = consumer(bound(policy), { [path]: example });
+      assert.ok(syncCheck(base).includes(path));
+      sync(base);
+      assert.equal(read(base, path), `${pointer}\n\n${example}`);
+      assert.deepEqual(syncCheck(base), []);
+    }
+    const outside = `\`\`\`bad\`info\n${pointer}\n`;
+    const base = consumer(bound(policy), { [path]: outside });
+    sync(base);
+    assert.equal(read(base, path), outside);
+  }
+});
+
 test('OpenCode pointer insertion handles empty, nested, escaped, and duplicate keys', () => {
   for (const text of [
     '{"instructions": []}',
