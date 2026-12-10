@@ -45,7 +45,6 @@ export const other = {
   repository: 'example/other',
   binding: {
     label: 'Other',
-    project: { owner: 'example', number: 7, name: 'Other delivery' },
     docs: { triage: 'TRIAGE.md', workflow: 'AGENTS.md', guides: ['AGENTS.md'] },
     features: { infrastructure: false },
   },

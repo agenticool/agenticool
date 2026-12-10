@@ -32,7 +32,6 @@
     "provenance": true
   },
   "dependencies": {
-    "@agenticool/board": "^0.1.1",
     "@agenticool/core": "^0.1.1"
   }
 }

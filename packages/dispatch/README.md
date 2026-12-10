@@ -1,6 +1,6 @@
 # @agenticool/dispatch
 
-Read the delivery queue for an issue tree (order, claims, effort, independence groups, stacking) and print canonical branch names. GitHub calls use REST through `gh api`. The queue uses only `GET` requests and keeps no cache, so each run reads current issues, pull requests, branches, checks, and project fields.
+Read the delivery queue for an issue tree (order, claims, effort, independence groups, stacking) and print canonical branch names. GitHub calls use REST through `gh api`. The queue uses only `GET` requests and keeps no cache, so each run reads current issues, pull requests, branches, checks, and classification labels.
 
 ## Bins
 
@@ -11,7 +11,7 @@ Read the delivery queue for an issue tree (order, claims, effort, independence g
 Walks the native sub-issues under `<issue>` and prints one ledger line per leaf, in dependency order with a numeric tie break:
 
 ```text
-#<n> | <state> | effort=...; rule=...; evidence=...; reason=... | branch=...; head=...; PR=...; project=...; size=... | claim=... | dispatch={...}[ | <blocker>]
+#<n> | <state> | effort=...; rule=...; evidence=...; reason=... | branch=...; head=...; PR=...; size=... | claim=... | dispatch={...}[ | <blocker>]
 ```
 
 - States: `done`, `in review`, `resume`, `owned elsewhere`, `waiting`, `ready`.
@@ -44,7 +44,7 @@ Prints `<actor>/<issue>-<slug>`, with `-part-<n>` for layer 2 and up. The slug i
 
 ### `containers <issue> | --sweep [--repo <owner/repo>]`
 
-Walks the changed issue's native parent chain in one run. A container closes with reason `completed` when every direct sub-issue is closed and reopens when any sub-issue is open. Each update is visible before the command checks the next ancestor. The command reads no policy or project fields and requires only a token with `issues: write`.
+Walks the changed issue's native parent chain in one run. A container closes with reason `completed` when every direct sub-issue is closed and reopens when any sub-issue is open. Each update is visible before the command checks the next ancestor. The command reads no policy and requires only a token with `issues: write`.
 
 `--sweep` checks every open issue and its ancestors, closing finished containers and reopening ancestors with open children. Lists are paginated. `--repo` defaults to the origin remote. The command prints each changed container's URL and state and exits nonzero on an API failure.
 
@@ -73,5 +73,6 @@ The repository whose issues, pull requests, and branches `queue` and `branch-nam
 
 | Key | Meaning |
 | --- | --- |
-| `binding.project` | Project whose `Status`, `Priority`, and `Size` fields are read; `ownerType: "organization"` reads it under `orgs/` |
 | `implementationEffort` | Optional effort rubric for recorded decisions; defaults to the one that ships in `@agenticool/core` |
+
+Priority and size come from `priority: P#` and `size: XS|S|M|L` labels.

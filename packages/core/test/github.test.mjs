@@ -44,8 +44,7 @@ function ghFails(stdout, overrides = {}) {
 
 const RESET = 1792126278;
 const RESET_AT = new Date(RESET * 1000).toISOString();
-const ACCESS =
-  'Check that the token is valid and has issue and Projects access.';
+const ACCESS = 'Check that the token is valid and has issue access.';
 const exhausted = {
   'X-Ratelimit-Limit': '5000',
   'X-Ratelimit-Remaining': '0',
@@ -193,7 +192,7 @@ test('rate limits are named as rate limits with the reset time GitHub reports', 
     assert.throws(call, { kind: 'rate-limit', ...expected }, name);
 });
 
-test('authentication and permission failures point at the token and Projects access', () => {
+test('authentication and permission failures point at the token and issue access', () => {
   /** @type {[() => unknown, string][]} */
   const cases = [
     [
@@ -352,15 +351,15 @@ test('messages redact tokens from GitHub text and the environment', () => {
     'one *** two *** three ***',
   );
   const env = {
-    GITHUB_TOKEN: 'actions-token-1',
-    AGENTICOOL_PROJECT_TOKEN: 'project-token-2',
+    GH_TOKEN: 'actions-token-1',
+    GITHUB_TOKEN: 'project-token-2',
     OTHER: 'other-value-3',
   };
   const text = 'actions-token-1 project-token-2 other-value-3 short';
   assert.equal(redact(text, env), '*** *** other-value-3 short');
   // A value too short to be a token stays.
   assert.equal(
-    redact(text, { AGENTICOOL_PROJECT_TOKEN: 'short' }),
+    redact(text, { GITHUB_TOKEN: 'short' }),
     'actions-token-1 project-token-2 other-value-3 short',
   );
   assert.throws(
@@ -454,8 +453,8 @@ test('entry-point messages never print raw subprocess errors', () => {
     failureMessage(new Error('DRY_RUN must be true or false')),
     'DRY_RUN must be true or false',
   );
-  const saved = process.env.AGENTICOOL_PROJECT_TOKEN;
-  process.env.AGENTICOOL_PROJECT_TOKEN = 'project-token-4';
+  const saved = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = 'project-token-4';
   try {
     assert.equal(failureMessage(new Error('bad project-token-4')), 'bad ***');
     assert.equal(
@@ -463,8 +462,8 @@ test('entry-point messages never print raw subprocess errors', () => {
       'bad other-token-5',
     );
   } finally {
-    if (saved === undefined) delete process.env.AGENTICOOL_PROJECT_TOKEN;
-    else process.env.AGENTICOOL_PROJECT_TOKEN = saved;
+    if (saved === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = saved;
   }
 });
 

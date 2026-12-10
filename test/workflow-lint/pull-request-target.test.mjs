@@ -223,7 +223,7 @@ test('an agenticool reusable workflow pinned at a release tag or commit passes',
     );
 });
 
-test('only agenticool itself may call its board workflows locally', () => {
+test('local reusable workflows are rejected on pull_request_target', () => {
   /**
    * @param {string} uses
    * @param {string} [repository]
@@ -236,7 +236,9 @@ test('only agenticool itself may call its board workflows locally', () => {
       repository,
     );
   const local = './.github/workflows/_board-pr-metadata.yml';
-  assert.deepEqual(call(local, 'agenticool/agenticool'), []);
+  assert.deepEqual(call(local, 'agenticool/agenticool'), [
+    `call calls a reusable workflow: ${local}`,
+  ]);
   for (const [uses, repository] of /** @type {[string, string?][]} */ ([
     [local, 'example/repo'],
     [local, undefined],

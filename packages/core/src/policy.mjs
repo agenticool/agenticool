@@ -5,7 +5,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PROJECT_TOKEN } from './github.mjs';
 
 /**
  * @typedef {{
@@ -34,7 +33,8 @@ const REMOVED = {
     'generated agents and skills have no repository prefix; delete it',
   'binding.repository':
     'the repository comes from the origin remote; delete it',
-  'binding.tokenEnv': `the Projects token is always the ${PROJECT_TOKEN} secret and environment variable; delete it`,
+  'binding.tokenEnv': 'projects are managed per repository; delete it',
+  'binding.project': 'projects are managed per repository; delete it',
   local:
     'repository-only sources always live in .agents/local/roles and .agents/local/workflows; delete it',
 };
@@ -112,7 +112,7 @@ function check(node, value, path) {
 
 /**
  * Validates a parsed policy against the schema, fills in defaults, and
- * requires each dotted `sections` path, such as `binding.project`.
+ * requires each dotted `sections` path, such as `binding.features`.
  * @param {Policy} policy
  * @param {{ sections?: string[] }} [options]
  */
@@ -202,21 +202,6 @@ export function repository(policy) {
   return /** @type {string} */ (policy.repository);
 }
 
-/**
- * @param {Policy} policy
- * @returns {{ owner: string, ownerType: 'user' | 'organization', number: number, name: string }}
- */
-export function project(policy) {
-  const value = policy.binding?.project ?? {};
-  if (typeof value.owner !== 'string' || !value.owner)
-    throw missing('project.owner');
-  if (!Number.isInteger(value.number) || value.number < 1)
-    throw missing('project.number');
-  if (typeof value.name !== 'string' || !value.name)
-    throw missing('project.name');
-  return { ...value, ownerType: value.ownerType ?? 'user' };
-}
-
 // The full binding the agent sources need, with the label and repository
 // filled in: a missing key would otherwise surface as a literal placeholder
 // inside an agent prompt.
@@ -224,7 +209,6 @@ export function project(policy) {
 export function binding(policy) {
   const value = policy.binding;
   if (!value) throw missing('binding');
-  project(policy);
   const repo = repository(policy);
   return {
     ...value,
@@ -251,16 +235,9 @@ function listPhrase(items, conjunction = 'or') {
  */
 export function placeholders(policy) {
   const value = binding(policy);
-  const board = project(policy);
-  const owners = board.ownerType === 'organization' ? 'orgs' : 'users';
   return {
     label: value.label,
     repository: value.repository,
-    'project.owner': board.owner,
-    'project.number': String(board.number),
-    'project.name': board.name,
-    'project.url': `https://github.com/${owners}/${board.owner}/projects/${board.number}`,
-    'project.restPath': `${owners}/${board.owner}/projectsV2/${board.number}`,
     'docs.triage': value.docs.triage,
     'docs.workflow': value.docs.workflow,
     'docs.guides': listPhrase(value.docs.guides),

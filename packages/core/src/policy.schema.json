@@ -16,24 +16,8 @@
           "type": "string",
           "minLength": 1
         },
-        "project": {
-          "description": "The GitHub Projects v2 board that tracks delivery.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["owner", "number", "name"],
-          "properties": {
-            "owner": { "type": "string", "minLength": 1 },
-            "ownerType": {
-              "description": "Whether the project owner is a user or an organization.",
-              "enum": ["user", "organization"],
-              "default": "user"
-            },
-            "number": { "type": "integer", "minimum": 1 },
-            "name": { "type": "string", "minLength": 1 }
-          }
-        },
         "docs": {
-          "description": "Board documents the agent sources name.",
+          "description": "Repository documents the agent sources name.",
           "type": "object",
           "additionalProperties": false,
           "default": {},
@@ -74,11 +58,6 @@
           "default": {},
           "properties": {
             "infrastructure": { "type": "boolean", "default": false },
-            "releasePlease": {
-              "description": "Release pull requests get package labels.",
-              "type": "boolean",
-              "default": false
-            },
             "browserMcp": {
               "description": "Sync writes project MCP configuration for browser tools.",
               "type": "boolean",

@@ -18,7 +18,7 @@ import {
 } from '../src/queue.mjs';
 
 const fixtures = fileURLToPath(new URL('./fixtures', import.meta.url));
-// A clone of acme-labs/widgets whose policy has only a project, so the
+// A clone of acme-labs/widgets whose policy has only feature flags, so the
 // rubric is the shipped default.
 const clone = mkdtempSync(join(tmpdir(), 'dispatch-queue-'));
 execFileSync('git', ['init', '-q', clone]);
@@ -33,7 +33,6 @@ execFileSync('git', [
 cpSync(join(fixtures, '.agents'), join(clone, '.agents'), { recursive: true });
 const policy = loadPolicy(clone);
 const repo = 'repos/acme-labs/widgets';
-const project = `users/${policy.binding.project.owner}/projectsV2/${policy.binding.project.number}`;
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const comment = (/** @type {string} */ body) => ({
@@ -93,11 +92,12 @@ function fixture({
           title: `Issue ${n}`,
           body: bodies[n] ?? '',
           state: closed.includes(n) ? 'closed' : 'open',
-          labels: (labels[n] ?? ['severity: critical']).map(
-            (/** @type {string} */ name) => ({
-              name,
-            }),
-          ),
+          labels: [
+            ...(labels[n] ?? ['severity: critical']),
+            ...(sizes[n] ? [`size: ${sizes[n]}`] : []),
+          ].map((/** @type {string} */ name) => ({
+            name,
+          })),
         };
       }
       if (path.includes('/compare/'))
@@ -122,35 +122,6 @@ function fixture({
           typeof number === 'number' ? { number } : number,
         );
       }
-      if (path === `${project}/fields`)
-        return [
-          {
-            id: 1,
-            name: 'Status',
-            options: [{ id: 'r', name: { raw: 'Ready' } }],
-          },
-          {
-            id: 2,
-            name: 'Size',
-            options: [
-              { id: 'l', name: { raw: 'L' } },
-              { id: 'm', name: { raw: 'M' } },
-            ],
-          },
-        ];
-      if (path === `${project}/items?fields=1,2`)
-        return [...new Set([1, ...Object.keys(sizes).map(Number)])].map(
-          (n) => ({
-            content: {
-              number: n,
-              repository_url: `https://api.github.com/${repo}`,
-            },
-            fields: [
-              { id: 1, value: { id: 'r', name: { raw: 'Ready' } } },
-              { id: 2, value: sizes[n] === 'M' ? 'm' : 'l' },
-            ],
-          }),
-        );
       if (path === `${repo}/pulls?state=all`) return pulls;
       if (path === `${repo}/branches`) return branches;
       if (path.endsWith('/check-runs')) {
@@ -190,8 +161,8 @@ test('recursive native leaves use dependency order and numeric ties, including e
     rows.map((row) => row.state),
     ['ready', 'ready', 'waiting'],
   );
-  assert.equal(rows.find((row) => row.issue === 1).size, 'L');
-  assert.equal(rows.find((row) => row.issue === 1).projectState, 'Ready');
+  assert.equal(rows.find((row) => row.issue === 1).size, undefined);
+  assert.equal(rows.find((row) => row.issue === 1).priority, 'P2');
   assert.ok(rows.every((row) => row.effort.effort === 'medium'));
   assert.deepEqual(
     queue({ deps: { 1: [99], 99: [3] } }).rows.map((row) => row.issue),
@@ -513,10 +484,7 @@ test('each run refetches its state and reads no source, diff, or persistent cach
   const f = fixture();
   deliveryQueue(policy, 10, { api: f.api });
   deliveryQueue(policy, 10, { api: f.api });
-  assert.equal(
-    f.calls.filter((path) => path === `${project}/fields`).length,
-    2,
-  );
+
   assert.equal(f.calls.filter((path) => path === `${repo}/issues/1`).length, 2);
   assert.ok(f.calls.every((path) => !/diff|contents|graphql/.test(path)));
 });
@@ -970,7 +938,7 @@ test('malformed per-leaf records and duplicate escalations block only their own 
   }
 });
 
-test('real issue labels, project Size, and written implementation notes never independently choose high', () => {
+test('real issue labels, size, and written implementation notes never independently choose high', () => {
   for (const scenario of [
     {
       labels: ['area: infrastructure', 'severity: critical'],
@@ -1030,30 +998,6 @@ test('record markers carry no repository prefix', () => {
     grouped.rows.map((row) => row.groups),
     [[], []],
   );
-});
-
-test('an organization project is read under orgs/', () => {
-  const organization = {
-    ...policy,
-    binding: {
-      ...policy.binding,
-      project: { ...policy.binding.project, ownerType: 'organization' },
-    },
-  };
-  /** @type {string[]} */
-  const paths = [];
-  const { api } = fixture();
-  deliveryQueue(organization, 10, {
-    api: {
-      get: api.get,
-      list(/** @type {string} */ path, /** @type {string | undefined} */ key) {
-        paths.push(path);
-        return api.list(path.replace(/^orgs\//, 'users/'), key);
-      },
-    },
-  });
-  assert.ok(paths.includes(project.replace(/^users\//, 'orgs/') + '/fields'));
-  assert.ok(paths.every((path) => !path.startsWith('users/')));
 });
 
 test('runQueue prints ledger lines, the next leaf, and BLOCKED errors', () => {

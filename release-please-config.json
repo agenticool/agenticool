@@ -14,9 +14,6 @@
     "packages/core": {
       "component": "core"
     },
-    "packages/board": {
-      "component": "board"
-    },
     "packages/dispatch": {
       "component": "dispatch"
     },

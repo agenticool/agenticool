@@ -16,7 +16,7 @@ The shared roles, skills, references, and rules come from the `@agenticool/agent
 
 | Change | Edit |
 | --- | --- |
-| The project the workflows bind to, the display label, board documents, feature flags | `.agents/policy.json` (`binding`); the repository itself comes from the `origin` remote |
+| The display label, repository documents, feature flags | `.agents/policy.json` (`binding`); the repository itself comes from the `origin` remote |
 | Model or effort for a capability, or which models and efforts a tool accepts | `.agents/policy.json` (`capabilities`, `supported`), which override the defaults the packages ship in `@agenticool/core` |
 | Which capability a role resolves to | `.agents/policy.json` (`roles`) |
 | A shared role, skill, skill reference, or shared rule (`.agents/evidence.md`, `.agents/review.md`, and the other generated `.agents/*.md` files) | upstream in `@agenticool/agents`; never in this repository |
@@ -26,7 +26,7 @@ The shared roles, skills, references, and rules come from the `@agenticool/agent
 
 Shared roles and skills carry the fixed `ac-` prefix. A local source keeps the name you give it, and a local name that starts with `ac-` fails generation.
 
-Local sources never name the repository. Write `{{label}}`, `{{repository}}`, `{{project.owner}}`, `{{project.number}}`, `{{project.name}}`, `{{project.url}}`, `{{project.restPath}}`, `{{docs.triage}}`, `{{docs.workflow}}`, `{{docs.guides}}`, or `{{infrastructure.accountChecks}}` and the generator fills them from `binding`; an unknown placeholder fails generation. Wrap text that applies only when a feature flag is on in `{{#infrastructure}}` ... `{{/infrastructure}}`, and text that needs a non-empty value, such as a list, in a section named after its placeholder, such as `{{#infrastructure.accountChecks}}` ... `{{/infrastructure.accountChecks}}`; sections may nest. To show a placeholder literally, as this paragraph does, write `\{{` in the source. Text that applies to one tool goes in a `<!-- claude-only -->` ... `<!-- /claude-only -->` or `<!-- codex-only -->` ... `<!-- /codex-only -->` block; everything else is shared and must read correctly in both tools. Do not add `model` or `model_reasoning_effort` to a Codex agent; the policy is applied at spawn time on purpose. A source's `name` is the agent or skill name. Role and skill text describes how the workflow runs, not how it changed; put the history in the PR.
+Local sources never name the repository. Write `{{label}}`, `{{repository}}`, `{{docs.triage}}`, `{{docs.workflow}}`, `{{docs.guides}}`, or `{{infrastructure.accountChecks}}` and the generator fills them from `binding`; an unknown placeholder fails generation. Wrap text that applies only when a feature flag is on in `{{#infrastructure}}` ... `{{/infrastructure}}`, and text that needs a non-empty value, such as a list, in a section named after its placeholder, such as `{{#infrastructure.accountChecks}}` ... `{{/infrastructure.accountChecks}}`; sections may nest. To show a placeholder literally, as this paragraph does, write `\{{` in the source. Text that applies to one tool goes in a `<!-- claude-only -->` ... `<!-- /claude-only -->` or `<!-- codex-only -->` ... `<!-- /codex-only -->` block; everything else is shared and must read correctly in both tools. Do not add `model` or `model_reasoning_effort` to a Codex agent; the policy is applied at spawn time on purpose. A source's `name` is the agent or skill name. Role and skill text describes how the workflow runs, not how it changed; put the history in the PR.
 
 Before adding a Codex model to `supported`, confirm it exists in `codex debug models`. Before adding a Claude model, confirm it is one of the documented aliases or a `claude-*` ID.
 
@@ -41,7 +41,7 @@ npx agenticool-agents check
 npm run format:check
 ```
 
-`generate` renders every shared and local source and prints every file it owns; `sync` rewrites the synced repository files (`AGENTS.md` sections, board files, the `.gitignore` block, and with `browserMcp` the `.mcp.json` and `.codex/config.toml` MCP entries) and prints their paths; `check` writes nothing and fails on any generated or synced file that is missing, stale, or hand-edited. If `check` or a test fails after generating, the source or the policy is wrong (a role without a policy entry, an unsupported model or effort in `policy.json`, a mismatched `name`), and its message says which. Fix the local source or the policy and rerun; never patch the output.
+`generate` renders every shared and local source and prints every file it owns; `sync` rewrites the synced repository files (`AGENTS.md` sections, issue templates, the `.gitignore` block, and with `browserMcp` the `.mcp.json` and `.codex/config.toml` MCP entries) and prints their paths; `check` writes nothing and fails on any generated or synced file that is missing, stale, or hand-edited. If `check` or a test fails after generating, the source or the policy is wrong (a role without a policy entry, an unsupported model or effort in `policy.json`, a mismatched `name`), and its message says which. Fix the local source or the policy and rerun; never patch the output.
 
 ## Stage and report
 

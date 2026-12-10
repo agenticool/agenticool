@@ -1,5 +1,4 @@
-// A fake `gh api` that keeps issues, sub-issues, dependencies, and project
-// items in memory, plus the policy fixtures and specification the tests file.
+// A fake `gh api` that keeps issues and native relationships in memory.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +16,7 @@ const REPOSITORIES = /** @type {Record<string, string>} */ ({
 });
 /** @param {string} name */
 export const load = (name) =>
-  Object.assign(loadPolicy(fixture(name), { sections: ['binding.project'] }), {
+  Object.assign(loadPolicy(fixture(name)), {
     repository: REPOSITORIES[name],
   });
 // A clone of the fixture's repository holding its policy.
@@ -42,6 +41,8 @@ export const SPEC = fileURLToPath(
   new URL('../fixtures/conforming-spec.md', import.meta.url),
 );
 export const LABELS = [
+  ...['P0', 'P1', 'P2', 'P3'].map((value) => `priority: ${value}`),
+  ...['XS', 'S', 'M', 'L'].map((value) => `size: ${value}`),
   'enhancement',
   'epic',
   'severity: none',
@@ -78,8 +79,7 @@ export class FakeGitHub {
   /**
    * @param {{
    *   repository?: string, labels?: string[], latest?: number,
-   *   assignable?: string[], projectDelay?: number, skip?: number[],
-   *   fields?: any[],
+   *   assignable?: string[], skip?: number[],
    * }} [options]
    */
   constructor({
@@ -87,35 +87,13 @@ export class FakeGitHub {
     labels = LABELS,
     latest = 40,
     assignable = ['sam'],
-    projectDelay = 0,
     skip = [],
-    fields = [
-      {
-        id: 101,
-        name: 'Priority',
-        options: ['P0', 'P1', 'P2', 'P3'].map((name) => ({
-          id: `pri-${name}`,
-          name: { raw: name },
-        })),
-      },
-      {
-        id: 102,
-        name: 'Size',
-        options: ['XS', 'S', 'M', 'L'].map((name) => ({
-          id: `size-${name}`,
-          name,
-        })),
-      },
-      { id: 103, name: 'Status', options: [] },
-    ],
   } = {}) {
     this.repository = repository;
     this.labels = labels;
     this.next = latest + 1;
     this.assignable = assignable;
-    this.projectDelay = projectDelay;
     this.skip = new Set(skip);
-    this.fields = fields;
     this.time = Date.parse('2026-10-27T12:00:00.250Z');
     /** @type {Issue[]} */
     this.issues = [];
@@ -123,15 +101,8 @@ export class FakeGitHub {
     this.subIssues = new Map();
     /** @type {Map<number, number[]>} */
     this.blockedBy = new Map();
-    /** @type {{ id: number, content_type: string, content: { id: number } }[]} */
-    this.projectItems = [];
-    /** @type {Map<number, any>} */
-    this.itemFields = new Map();
-    this.listings = 0;
     /** @type {Call[]} */
     this.calls = [];
-    /** @type {{ query: string, variables: any }[]} */
-    this.graphql = [];
     /** @type {number[]} */
     this.sleeps = [];
     /** Create the issue for this create count, then fail without a response. */
@@ -186,7 +157,6 @@ export class FakeGitHub {
         );
       } else path = arg;
     }
-    if (path === 'graphql') return this.answerGraphql(input);
     const call = { method, path, fields, input };
     if (method !== 'GET') {
       this.beforeWrite?.(call);
@@ -214,7 +184,6 @@ export class FakeGitHub {
         return response(204, undefined);
       throw failure(response(404, { message: 'Not Found' }));
     }
-    if (route.endsWith('/fields')) return ok(this.fields);
     if (route === `${repo}/issues` && method === 'GET') {
       if (params.get('creator'))
         return ok(
@@ -269,85 +238,6 @@ export class FakeGitHub {
       );
       return ok({ number });
     }
-    if (route.endsWith('/items') && method === 'GET') {
-      if (++this.listings > this.projectDelay)
-        for (const issue of this.issues)
-          if (!this.projectItems.some((item) => item.content.id === issue.id))
-            this.projectItems.push({
-              id: 9000 + issue.number,
-              content_type: 'Issue',
-              content: { id: issue.id },
-            });
-      return ok([
-        { id: 1, content_type: 'DraftIssue', content: null },
-        ...this.projectItems,
-      ]);
-    }
-    if (route.endsWith('/items') && method === 'POST') {
-      const item = {
-        id: 8000 + this.byId(Number(fields.id)).number,
-        content_type: 'Issue',
-        content: { id: Number(fields.id) },
-      };
-      this.projectItems.push(item);
-      return ok({ id: item.id });
-    }
-    const item = /\/items\/(\d+)$/.exec(route);
-    if (item && method === 'PATCH') {
-      this.itemFields.set(Number(item[1]), input.fields);
-      return ok({ id: Number(item[1]) });
-    }
     throw new Error(`Unexpected call ${method} ${path}`);
-  }
-
-  /** @param {{ query: string, variables: any }} request */
-  answerGraphql({ query, variables }) {
-    this.graphql.push({ query, variables });
-    const page = { hasNextPage: false, endCursor: null };
-    /** @param {unknown} data */
-    const ok = (data) => response(200, { data });
-    if (query.includes('projectV2(number:')) {
-      const board = {
-        projectV2: {
-          id: 'PVT_1',
-          fields: {
-            nodes: [
-              ['Status', ['Inbox', 'Ready']],
-              ['Priority', ['P0', 'P1', 'P2', 'P3']],
-              ['Size', ['XS', 'S', 'M', 'L']],
-            ].map(([name, options]) => ({
-              id: `F_${name}`,
-              name,
-              options: /** @type {string[]} */ (options).map((option) => ({
-                id: `O_${option}`,
-                name: option,
-              })),
-            })),
-            pageInfo: page,
-          },
-        },
-      };
-      return ok({ user: board, organization: board });
-    }
-    if (query.includes('label(name:'))
-      return ok({ repository: { label: { id: 'LA_1' } } });
-    if (query.includes('projectItems(first: 20'))
-      return ok({
-        repository: { issue: { projectItems: { nodes: [], pageInfo: page } } },
-      });
-    if (query.includes('issue(number: $number)'))
-      return ok({
-        repository: {
-          issue: {
-            id: `I_${variables.number}`,
-            number: variables.number,
-            state: 'OPEN',
-            repository: { nameWithOwner: this.repository },
-            parent: null,
-            subIssuesSummary: { total: 0, completed: 0 },
-          },
-        },
-      });
-    throw new Error(`Unexpected GraphQL query ${query}`);
   }
 }

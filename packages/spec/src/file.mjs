@@ -1,16 +1,11 @@
 // Files a confirmed plan through the File stages in order (create, patch,
-// parents, blockers, project fields, triage and containers) and resumes an
+// parents and blockers) and resumes an
 // interrupted filing from state.json, as state-file.md and
 // github-operations.md describe.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { project, repository } from '@agenticool/core';
-import {
-  reconcile,
-  reconcileContainers,
-  boardGraphql,
-} from '@agenticool/board';
+import { repository } from '@agenticool/core';
 import { parse } from './parse.mjs';
 import { render } from './render.mjs';
 import { preflight } from './rules.mjs';
@@ -25,8 +20,6 @@ import {
   writeJson,
 } from './state.mjs';
 
-export const PROJECT_WAIT = 180_000;
-export const PROJECT_POLL = 10_000;
 const STARTED_EARLY = 300_000;
 const PLACEHOLDER = /@@issue:([^@]+)@@/g;
 
@@ -38,8 +31,7 @@ const PLACEHOLDER = /@@issue:([^@]+)@@/g;
  *   blockers: string[], labels: string[], priority: string, size: string,
  *   predicted: number | null, number: number | null, id: number | null,
  *   nodeId: string | null, sentSha256: string | null, parentLinked: boolean,
- *   blockersLinked: string[], projectItemId: number | null,
- *   fieldsSet: boolean, triaged: boolean, containersReconciled?: boolean,
+ *   blockersLinked: string[],
  *   groups?: string[][] | null,
  * }} StateItem
  * @typedef {{
@@ -71,10 +63,6 @@ export const independenceRecord = (groups) =>
         `- g${index + 1}: ${group.map((id) => `@@issue:${id}@@`).join(' ')}\n`,
     )
     .join('')}<!-- /independence-groups -->`;
-
-/** @param {any} option */
-const optionName = (option) =>
-  typeof option.name === 'string' ? option.name : option.name?.raw;
 
 /**
  * Files the plan, or resumes a filing whose state.json exists, and returns
@@ -172,8 +160,6 @@ export async function fileSpec({
 
   // Checks against the live repository before the first write.
   const repo = repository(policy);
-  const board = project(policy);
-  const owner = `${board.ownerType === 'organization' ? 'orgs' : 'users'}/${board.owner}/projectsV2/${board.number}`;
   const client = restClient({ run, sleep, now });
   const labels = client
     .pages(`repos/${repo}/labels?per_page=100`)
@@ -194,31 +180,6 @@ export async function fileSpec({
         });
       throw error;
     }
-  const projectFields = client.pages(`${owner}/fields`);
-  /**
-   * @param {string} name
-   * @param {'priority' | 'size'} key
-   */
-  const field = (name, key) => {
-    const matches = projectFields.filter((f) => f.name === name);
-    if (matches.length !== 1)
-      throw new Error(`${board.name} needs one ${name} field`);
-    const options = new Map(
-      matches[0].options.map((/** @type {any} */ option) => [
-        optionName(option),
-        option.id,
-      ]),
-    );
-    for (const item of plan.items)
-      if (!options.has(item[key]))
-        throw new Error(
-          `${board.name} has no ${name} option ${item[key]}, which ${item.key} uses`,
-        );
-    return { id: matches[0].id, options };
-  };
-  const priority = field('Priority', 'priority');
-  const size = field('Size', 'size');
-
   /** @type {State} */
   const state = recorded ?? {
     repository: repo,
@@ -245,10 +206,6 @@ export async function fileSpec({
       sentSha256: null,
       parentLinked: false,
       blockersLinked: [],
-      projectItemId: null,
-      fieldsSet: false,
-      triaged: false,
-      ...(item.key === 'Plan' ? { containersReconciled: false } : {}),
       ...(item.key === 'Plan' || item.kind === 'epic'
         ? { groups: epicGroups[item.key] ?? null }
         : {}),
@@ -426,96 +383,5 @@ export async function fileSpec({
     }
   }
 
-  // 5. Project items: list once, wait one window for the repository
-  // automation, add what is still missing, then set Priority and Size.
-  const unplaced = state.items.filter((entry) => entry.projectItemId === null);
-  if (unplaced.length) {
-    const list = () =>
-      new Map(
-        client
-          .pages(`${owner}/items?per_page=100`)
-          .filter((node) => node.content_type === 'Issue')
-          .map((node) => [node.content?.id, node.id]),
-      );
-    let listed = list();
-    const deadline = now() + PROJECT_WAIT;
-    while (
-      unplaced.some((entry) => !listed.has(entry.id)) &&
-      now() < deadline
-    ) {
-      await sleep(PROJECT_POLL);
-      listed = list();
-    }
-    for (const entry of unplaced) {
-      let itemId = listed.get(entry.id);
-      if (itemId === undefined) {
-        itemId = (
-          await client.write([
-            '-X',
-            'POST',
-            `${owner}/items`,
-            '-f',
-            'type=Issue',
-            '-F',
-            `id=${entry.id}`,
-          ])
-        ).id;
-        log(`Added #${entry.number} to ${board.name}`);
-      }
-      entry.projectItemId = /** @type {number} */ (itemId);
-      save();
-    }
-  }
-  for (const entry of state.items) {
-    if (entry.fieldsSet) continue;
-    writeJson(inputPath('fields'), {
-      fields: [
-        { id: priority.id, value: priority.options.get(entry.priority) },
-        { id: size.id, value: size.options.get(entry.size) },
-      ],
-    });
-    await client.write([
-      '-X',
-      'PATCH',
-      `${owner}/items/${entry.projectItemId}`,
-      '--input',
-      inputPath('fields'),
-    ]);
-    entry.fieldsSet = true;
-    save();
-  }
-
-  // 6. Triage each created issue, then reconcile containers once for the
-  // root, whose subtree covers every epic.
-  const api = (
-    /** @type {string} */ query,
-    /** @type {Record<string, unknown>} */ variables,
-  ) => boardGraphql(query, variables, run);
-  for (const entry of state.items) {
-    if (entry.triaged) continue;
-    await reconcile({
-      api,
-      policy,
-      dryRun: false,
-      issueNumber: /** @type {number} */ (entry.number),
-      log,
-      warn: log,
-    });
-    entry.triaged = true;
-    save();
-  }
-  const root = state.items[0];
-  if (!root.containersReconciled) {
-    await reconcileContainers({
-      api,
-      policy,
-      dryRun: false,
-      issueNumber: /** @type {number} */ (root.number),
-      log,
-      warn: log,
-    });
-    root.containersReconciled = true;
-    save();
-  }
   return state;
 }

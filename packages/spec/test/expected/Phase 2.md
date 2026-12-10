@@ -24,3 +24,5 @@ Definition of done for every slice: §9.1 (@@issue:Phase 0@@).
 #### 8. Sync
 
 Sync pushes and pulls notes through a remote folder. Conflicts keep both copies and report them. This work waits until local storage ships.
+
+Priority: P3. Size: L. severity: none.

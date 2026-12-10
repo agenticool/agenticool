@@ -2,7 +2,7 @@
 
 Parse a specification written to the spec-slicing format, check its pre-flight rules, and render every issue body offline, then file the confirmed plan as linked GitHub issues and resume an interrupted filing from its state file.
 
-[spec-slicing.md](spec-slicing.md) is the normative format: numbered sections, the `Delivery plan` section, phases, slices, stacks, deferred tables, Plan IDs, and the pre-flight rules. [body-shapes.md](body-shapes.md) is the normative shape of every rendered body: root container, epic, stack container, and leaf. [fixtures/conforming-spec.md](fixtures/conforming-spec.md) passes every rule; [fixtures/violating-spec.md](fixtures/violating-spec.md) fails `acyclic`. [state-file.md](state-file.md) is the normative state directory and `state.json` format, and [github-operations.md](github-operations.md) the normative REST calls, pacing, retries, and resume lookup. Every GitHub call goes through `@agenticool/core`; triage and container reconciliation run in-process through `@agenticool/board`.
+[spec-slicing.md](spec-slicing.md) is the normative format: numbered sections, the `Delivery plan` section, phases, slices, stacks, deferred tables, Plan IDs, and the pre-flight rules. [body-shapes.md](body-shapes.md) is the normative shape of every rendered body: root container, epic, stack container, and leaf. [fixtures/conforming-spec.md](fixtures/conforming-spec.md) passes every rule; [fixtures/violating-spec.md](fixtures/violating-spec.md) fails `acyclic`. [state-file.md](state-file.md) is the normative state directory and `state.json` format, and [github-operations.md](github-operations.md) the normative REST calls, pacing, retries, and resume lookup. Every GitHub call goes through `@agenticool/core`.
 
 ## Bins
 
@@ -62,13 +62,11 @@ The confirmation digest is the SHA-256 of `planSha256`, the groups (keys in sort
 `file` and `resume` run in this order, writing `state.json` atomically after every successful GitHub write:
 
 1. Check the state: a different specification path, a changed specification, or a changed plan stops the run. Rebuild and pre-flight the plan, append the groups, and write `bodies/`.
-2. Check the live repository before any write: `label-exists` against the repository's labels, then the authenticated login, the assignee, and the project's Priority and Size fields with every option the plan uses.
+2. Check the live repository before any write: `label-exists` against the repository's labels, then the authenticated login, and the assignee.
 3. Resume lookup: adopt, by title, each issue an interrupted run created but did not record. Two issues with one title stop the run.
 4. Create each item without a number, in creation order, with predicted numbers (the latest issue or pull request number plus the item's position among the items still to create). `startedAt` is set 5 minutes early, in whole seconds, before the first create. A create that returns another number sets `mismatch`, and filing continues with new predictions.
 5. Patch every body whose filled text differs from what was sent, when `mismatch` is set or an earlier run created items.
 6. Link each item to its parent as a sub-issue, then link each blocker, deferred epics included, after checking GitHub's lists.
-7. List the project's items once, wait up to 3 minutes for the repository automation (re-listing every 10 seconds), add each issue still missing, then set Priority and Size. Status is never set.
-8. Run `reconcile` (triage) for each created issue, then `reconcileContainers` once for the root.
 
 Creates are at least 3 seconds apart and other writes 1 second apart. A secondary rate limit waits `retry-after` seconds, or 60 without one, doubles on each further limit, and fails after five retries; the failure message prints the resume command.
 
@@ -87,7 +85,7 @@ Every function that calls GitHub takes `run` with the signature of `execFileSync
 | `stateDirectory(dir)` | Resolves and creates a state directory, refusing one inside a git checkout |
 | `checkGroups(plan, groups)`, `independenceRecord(groups)` | Validates a groups object; the record appended to an epic body, with placeholders |
 | `restClient({ run, sleep, now })` | REST `read`, `pages`, and paced, rate-limit-aware `write` |
-| `CREATE_GAP`, `WRITE_GAP`, `RETRIES`, `PROJECT_WAIT`, `PROJECT_POLL` | 3 s, 1 s, 5 retries, 3 min, 10 s |
+| `CREATE_GAP`, `WRITE_GAP`, `RETRIES` | 3 s, 1 s, 5 retries |
 
 ## Config keys
 
@@ -96,7 +94,7 @@ Read from `.agents/policy.json` in the working directory, when the file exists f
 | Key | Used for |
 | --- | --- |
 | `labels.extra` | The offline half of `label-exists`, with `.github/labels.json` |
-| `binding.project.owner`, `binding.project.number`, `binding.project.name` | The project that gets Priority and Size |
-| `binding.project.ownerType` | `user` (default) uses `users/<owner>/projectsV2/<number>` REST paths, `organization` uses `orgs/<owner>/...` |
 
-The issues are filed in the repository the `origin` remote points at, and failure messages redact `AGENTICOOL_PROJECT_TOKEN`. The library functions other than `main` read no configuration.
+The issues are filed in the repository the `origin` remote points at. The library functions other than `main` read no configuration.
+
+Priority and size are filed as `priority: P#` and `size: XS|S|M|L` labels. Every body records priority, size, and severity.

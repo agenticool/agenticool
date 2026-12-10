@@ -6,9 +6,7 @@ import { execFileSync } from 'node:child_process';
 const MAX_DETAIL = 300;
 const MAX_ERRORS = 5;
 const TOKEN_PATTERN = /\b(?:gh[opsru]_[A-Za-z0-9]{20,}|github_pat_\w{20,})/g;
-// The secret and environment variable that hold the Projects token.
-export const PROJECT_TOKEN = 'AGENTICOOL_PROJECT_TOKEN';
-const TOKEN_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN', PROJECT_TOKEN];
+const TOKEN_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN'];
 const RATE_LIMIT_TYPES = new Set([
   'RATE_LIMITED',
   'RATE_LIMIT',
@@ -20,8 +18,7 @@ const ACCESS_TYPES = new Set([
   'UNAUTHORIZED',
   'UNAUTHENTICATED',
 ]);
-const ACCESS_HINT =
-  'Check that the token is valid and has issue and Projects access.';
+const ACCESS_HINT = 'Check that the token is valid and has issue access.';
 
 /**
  * @typedef {{ status?: number, headers: Record<string, string>, body: any, text: string }} Response
@@ -29,7 +26,7 @@ const ACCESS_HINT =
  */
 
 /**
- * Hides GH_TOKEN, GITHUB_TOKEN, the Projects token, and any text shaped like
+ * Hides GH_TOKEN, GITHUB_TOKEN, and any text shaped like
  * a GitHub token.
  * @param {unknown} text
  * @param {Record<string, string | undefined>} [env]
@@ -273,7 +270,7 @@ export function ghRest(args, { run = execFileSync, input } = {}) {
 }
 
 // Reads every page of a REST list by following the Link header, which also
-// pages the cursor-based Projects v2 endpoints. Returns each page's body.
+// supports cursor-based endpoints. Returns each page's body.
 /**
  * @param {string} path
  * @param {{ run?: Run }} [options]

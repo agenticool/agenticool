@@ -147,32 +147,15 @@ function assertFiled({ fake, plan, expected }, filed, groups = {}) {
     const entry = /** @type {import('../src/file.mjs').StateItem} */ (
       filed.items.find((e) => e.key === item.key)
     );
-    assert.deepEqual(
-      fake.itemFields.get(/** @type {number} */ (entry.projectItemId)),
-      [
-        { id: 101, value: `pri-${item.priority}` },
-        { id: 102, value: `size-${item.size}` },
-      ],
-    );
     assert.equal(entry.parentLinked, Boolean(item.parent));
     assert.deepEqual(entry.blockersLinked, item.blockedBy);
-    assert.equal(entry.fieldsSet, true);
-    assert.equal(entry.triaged, true);
   }
-  assert.equal(filed.items[0].containersReconciled, true);
-  // Triage ran once per created issue and containers once for the root.
-  assert.deepEqual(
-    fake.graphql
-      .filter((call) => call.query.includes('projectItems(first: 20'))
-      .map((call) => call.variables.number)
-      .sort(),
-    filed.items.map((item) => item.number).sort(),
-  );
-  assert.deepEqual(
-    fake.graphql
-      .filter((call) => call.query.includes('issue(number: $number) { id'))
-      .map((call) => call.variables.number),
-    [filed.items[0].number],
+  assert.ok(
+    fake.calls.every(
+      (call) =>
+        call.path === 'user' ||
+        call.path.startsWith(`repos/${fake.repository}/`),
+    ),
   );
 }
 
@@ -183,7 +166,6 @@ test('file runs every stage in order and records state after each write', async 
   let creates = 0;
   let parents = 0;
   let blockers = 0;
-  let fields = 0;
   fake.beforeWrite = (/** @type {Call} */ call) => {
     const saved = read();
     if (call.path.endsWith('/issues')) {
@@ -199,8 +181,6 @@ test('file runs every stage in order and records state after each write', async 
         saved.items.reduce((sum, i) => sum + i.blockersLinked.length, 0),
         blockers++,
       );
-    else if (/\/items\/\d+$/.test(call.path))
-      assert.equal(saved.items.filter((i) => i.fieldsSet).length, fields++);
   };
   const filed = await file();
 
@@ -227,7 +207,7 @@ test('file runs every stage in order and records state after each write', async 
       (c) => c.method === 'PATCH' && c.path.includes('/issues/'),
     ),
   );
-  // Stage order: creates, then parents, then blockers, then project fields.
+  // Stage order: creates, then parents, then blockers.
   const stages = fake.writes.map((c) =>
     c.path.endsWith('/issues')
       ? 'create'
@@ -241,8 +221,8 @@ test('file runs every stage in order and records state after each write', async 
     stages,
     [...stages].sort(
       (a, b) =>
-        ['create', 'parent', 'blocker', 'fields'].indexOf(a) -
-        ['create', 'parent', 'blocker', 'fields'].indexOf(b),
+        ['create', 'parent', 'blocker'].indexOf(a) -
+        ['create', 'parent', 'blocker'].indexOf(b),
     ),
   );
   assertFiled(context, filed, GROUPS);
@@ -416,32 +396,10 @@ test('a label missing from the live repository stops filing before any write', a
   assert.ok(!existsSync(join(state, 'state.json')));
 });
 
-test('an unassignable assignee or a missing project field or option stops filing', async () => {
+test('an unassignable assignee stops filing', async () => {
   await assert.rejects(
     setup({ assignee: 'nobody' }).file(),
     /nobody cannot be assigned issues in example\/notes/,
-  );
-  const fields = new FakeGitHub().fields;
-  await assert.rejects(
-    setup({ fake: { fields: fields.filter((f) => f.name !== 'Size') } }).file(),
-    /Notes delivery needs one Size field/,
-  );
-  await assert.rejects(
-    setup({
-      fake: {
-        fields: fields.map((f) =>
-          f.name === 'Priority'
-            ? {
-                ...f,
-                options: f.options.filter(
-                  (/** @type {any} */ o) => o.name.raw !== 'P3',
-                ),
-              }
-            : f,
-        ),
-      },
-    }).file(),
-    /Notes delivery has no Priority option P3, which Phase 2 uses/,
   );
   const failing = setup({ assignee: 'sam' });
   const answer = failing.fake.answer.bind(failing.fake);
@@ -453,35 +411,6 @@ test('an unassignable assignee or a missing project field or option stops filing
     });
   };
   await assert.rejects(failing.file(), /HTTP 500/);
-});
-
-test('an organization project item that never appears is added after one wait', async () => {
-  const context = setup({
-    policyName: 'organization',
-    fake: { projectDelay: Infinity },
-  });
-  const { fake, file, logs } = context;
-  const filed = await file();
-  const adds = fake.writes.filter(
-    (c) => c.path === 'orgs/example-org/projectsV2/3/items',
-  );
-  assert.equal(adds.length, 14);
-  assert.equal(adds[0].fields.type, 'Issue');
-  assert.equal(fake.listings, 19);
-  assert.equal(fake.sleeps.filter((ms) => ms === 10_000).length, 18);
-  assert.ok(logs.includes('Added #41 to Notes board'));
-  assert.ok(fake.calls.every((c) => !c.path.startsWith('users/')));
-  assert.equal(filed.items[0].projectItemId, 8041);
-  assertFiled(context, filed);
-});
-
-test('project items the automation adds during the wait are used without an add', async () => {
-  const context = setup({ fake: { projectDelay: 2 } });
-  const { fake, file } = context;
-  const filed = await file();
-  assert.equal(fake.listings, 3);
-  assert.ok(!fake.writes.some((c) => c.path.endsWith('/items')));
-  assertFiled(context, filed);
 });
 
 test('a specification that fails pre-flight files nothing', async () => {

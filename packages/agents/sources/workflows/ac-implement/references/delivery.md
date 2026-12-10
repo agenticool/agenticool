@@ -14,7 +14,7 @@ The assignment from implement's Dispatch supplies the target, trunk and base SHA
 
 ## Gate
 
-Before claiming, check for one logical outcome, testable acceptance criteria, a validation plan, satisfied dependencies, and size XS, S, or M. Metadata `Ready` alone does not pass the gate. Independent outcomes become native sub-issues through the ac-create-github-issue skill and the original becomes a container; never invent scope or epics. You may build on an unmerged blocker only if its PR is open and ready for review, passes its checks, and has a pre-PR APPROVE: base your branch on its pushed head and record that SHA in the claim. Anything that needs merged, deployed, or applied-infrastructure behavior stays blocked{{#infrastructure}}; infrastructure that CI applies only from pull requests targeting `main` counts as unapplied until the blocker merges{{/infrastructure}}.
+Before claiming, check for one logical outcome, testable acceptance criteria, a validation plan, satisfied dependencies, and size XS, S, or M. Independent outcomes become native sub-issues through the ac-create-github-issue skill and the original becomes a container; never invent scope or epics. You may build on an unmerged blocker only if its PR is open and ready for review, passes its checks, and has a pre-PR APPROVE: base your branch on its pushed head and record that SHA in the claim. Anything that needs merged, deployed, or applied-infrastructure behavior stays blocked{{#infrastructure}}; infrastructure that CI applies only from pull requests targeting `main` counts as unapplied until the blocker merges{{/infrastructure}}.
 
 ## Worktree
 
@@ -33,7 +33,7 @@ Run `npm ci` inside the worktree when the checks need Node dependencies. Rework 
 
 ## Claim
 
-Reuse current metadata and verified prerequisites from issue intake or the queue. For a small fix, the issue criteria, a brief approach, and planned checks are enough. Check once for existing claims, PRs, and branches; an existing claim owned by this delivery stands on resume or rework. Post one useful claim comment (agent, branch, worktree, approach, likely files, planned checks, effort/rule/evidence/reason, and the machine-readable `claim` and `effort` records in [queue.md](queue.md)) with `gh api repos/{{repository}}/issues/<N>/comments -F body=@<file>`. Do not add status-only comments or repeat the claim. Then move the project item to In progress once through REST under `{{project.restPath}}`, reusing current IDs: read the Status field and option IDs from `gh api <project>/fields`, page `gh api -X GET <project>/items -f per_page=100 --paginate` for the item whose `content.number` is the issue and whose `content.repository_url` ends in `/repos/{{repository}}`, and run `gh api -X PATCH <project>/items/<item> --input <file>` with `{"fields":[{"id":<field>,"value":"<option>"}]}` in the file. In progress is the only project status you ever set.
+Reuse current metadata and verified prerequisites from issue intake or the queue. For a small fix, the issue criteria, a brief approach, and planned checks are enough. Check once for existing claims, PRs, and branches; an existing claim owned by this delivery stands on resume or rework. Post one useful claim comment (agent, branch, worktree, approach, likely files, planned checks, effort/rule/evidence/reason, and the machine-readable `claim` and `effort` records in [queue.md](queue.md)) with `gh api repos/{{repository}}/issues/<N>/comments -F body=@<file>`. Do not add status-only comments or repeat the claim. Assign the issue to the authenticated account: read its login with `gh api user --jq .login`, then `gh api repos/{{repository}}/issues/<N>/assignees -f 'assignees[]=<login>'`.
 
 ## Build
 
@@ -75,19 +75,19 @@ If Codex refuses nested reviewer depth, send the packet path to the main thread 
 
 ## PR
 
-Only the delivery owner opens PRs. Load the ac-plain-language skill, write the body to a file, and open the PR ready for review through REST: `gh api repos/{{repository}}/pulls -f title='<title>' -f head=<branch> -f base=<base branch> -F body=@<file>`. Follow the `AGENTS.md` title and body rules (`Closes #N` on the final layer only) and the repository template. Include the immediate base, validation evidence with `Pre-PR review: APPROVE; base=<full SHA>; head=<full SHA>`, the effort decision with explicit constraints, the settings lines from your result, and the usage the tool exposes for parent, implementer, and reviewer separately (input, cached input, output, and reasoning tokens, naming unavailable metrics), without savings claims or inline comparisons. Then link stacked PRs bottom-to-top with the ac-stack skill. Leave the issue's status alone: automation moves it to In review when the PR opens, and if that skips or fails, report the state you read. Once a PR exists, never invoke ac-code-reviewer for that branch again; rework goes through your checks plus formal review, and replies to review comments go on the PR.
+Only the delivery owner opens PRs. Load the ac-plain-language skill, write the body to a file, and open the PR ready for review through REST: `gh api repos/{{repository}}/pulls -f title='<title>' -f head=<branch> -f base=<base branch> -F body=@<file>`. Follow the `AGENTS.md` title and body rules (`Closes #N` on the final layer only) and the repository template. Include the immediate base, validation evidence with `Pre-PR review: APPROVE; base=<full SHA>; head=<full SHA>`, the effort decision with explicit constraints, the settings lines from your result, and the usage the tool exposes for parent, implementer, and reviewer separately (input, cached input, output, and reasoning tokens, naming unavailable metrics), without savings claims or inline comparisons. Then link stacked PRs bottom-to-top with the ac-stack skill. Once a PR exists, never invoke ac-code-reviewer for that branch again; rework goes through your checks plus formal review, and replies to review comments go on the PR.
 
 ## Rework
 
-For a PR URL, read the PR's state, head, base, review comments, and closing issue, and check with `git ls-remote origin <branch>` that the branch is at the PR head. Work detached at `origin/<branch>`: `git worktree add --detach <path> origin/<branch>` under your tool's worktree directory in the main thread, or `git switch --detach origin/<branch>` in an isolated implementer's worktree. The branch is yours under the ac-stack skill's rework and resume rule, and the existing claim stands: post no second claim and move no project status. Fix what the review asks within the issue's scope, rerun the affected gates, and inspect your edits as [Build](#build) describes. Push with `git push --force-with-lease=<branch>:<head you started from> origin HEAD:<branch>`, or a plain push when history did not change, and stop if the lease rejects it. Rebase onto a moved parent with the ac-stack skill's detached-HEAD rework commands. No pre-PR review runs; reply to review comments on the PR and report the initial approval SHAs as historical.
+For a PR URL, read the PR's state, head, base, review comments, and closing issue, and check with `git ls-remote origin <branch>` that the branch is at the PR head. Work detached at `origin/<branch>`: `git worktree add --detach <path> origin/<branch>` under your tool's worktree directory in the main thread, or `git switch --detach origin/<branch>` in an isolated implementer's worktree. The branch is yours under the ac-stack skill's rework and resume rule, and the existing claim stands: post no second claim. Fix what the review asks within the issue's scope, rerun the affected gates, and inspect your edits as [Build](#build) describes. Push with `git push --force-with-lease=<branch>:<head you started from> origin HEAD:<branch>`, or a plain push when history did not change, and stop if the lease rejects it. Rebase onto a moved parent with the ac-stack skill's detached-HEAD rework commands. No pre-PR review runs; reply to review comments on the PR and report the initial approval SHAs as historical.
 
 ## Never
 
-Never: merge, enable auto-merge, set an issue's status to In review or Done, deploy, apply infrastructure, change repository or workstation settings, invoke ac-security-reviewer, or wait for, poll, or rerun remote CI. Report CI status as-is and hand off. If you stop early, release the claim with a comment, except for `BLOCKED: gh stack not installed`: keep the claim, branch, worktree, and uncommitted work, and resume from the stack step when continued.
+Never: merge, enable auto-merge, deploy, apply infrastructure, change repository or workstation settings, invoke ac-security-reviewer, or wait for, poll, or rerun remote CI. Report CI status as-is and hand off. If you stop early, release the claim with a comment, except for `BLOCKED: gh stack not installed`: keep the claim, branch, worktree, and uncommitted work, and resume from the stack step when continued.
 
 ## Result
 
-Return READY FOR REVIEW or BLOCKED with these fixed fields and no narrative. Details go in the PR body. Include the project state as read, never corrected, and retain every requested settings line in spawn order.
+Return READY FOR REVIEW or BLOCKED with these fixed fields and no narrative. Details go in the PR body. Retain every requested settings line in spawn order.
 
 ```text
 Status: READY FOR REVIEW | BLOCKED | ESCALATION REQUEST
@@ -101,7 +101,6 @@ Stack: <id or none>
 Effort: <level>; rule=<default|user override|stable rule ID>; evidence=<reference>; reason=<reason>
 Check: <command> | <PASS|FAIL|not run>  (one line per check)
 Review: <APPROVE|REQUEST CHANGES|BLOCKED|skipped|historical>; base=<SHA>; head=<SHA>
-Project: <state as read>
 Blocker: <none or concrete blocker; escalation also names open work; `gh stack not installed` also gives the `gh --version` output>
 Requested settings: Policy: <as dispatched, including decision provenance>
 Requested settings: Policy: <as sent to each reviewer, in spawn order>

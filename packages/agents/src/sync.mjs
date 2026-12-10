@@ -1,4 +1,4 @@
-// Repository-file sync. `sync` writes the board templates, the shared
+// Repository-file sync. `sync` writes the repository templates, the shared
 // AGENTS.md sections, the agent-local `.gitignore` entries, and optionally
 // the browser MCP configuration into a consumer repository; `syncCheck` lists
 // the files that differ from what `sync` would write.
@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { binding, loadPolicy } from '@agenticool/core';
-import { renderTemplate, TEMPLATES } from '@agenticool/board';
+import { renderTemplate, TEMPLATES } from './templates.mjs';
 import { include, substitute } from './generate.mjs';
 
 /** @typedef {Record<string, any>} Policy */
@@ -122,7 +122,7 @@ function labels(policy) {
   return json(catalog);
 }
 
-/** @param {string} directory under the board templates */
+/** @param {string} directory under the repository templates */
 const templates = (directory) =>
   readdirSync(new URL(`${directory}/`, TEMPLATES))
     .filter((name) => name.endsWith('.yml'))
@@ -180,7 +180,7 @@ function agentsMd(policy, base) {
  * @param {string} [base] the consumer repository root
  */
 export function renderSync(base = process.cwd()) {
-  const policy = loadPolicy(base, { sections: ['binding.project'] });
+  const policy = loadPolicy(base);
   const { docs, features, repository } = binding(policy);
   /** @type {Map<string, string>} */
   const files = new Map();
@@ -196,22 +196,11 @@ export function renderSync(base = process.cwd()) {
   );
   files.set(docs.triage, renderTemplate('ISSUE_TRIAGE.md', policy));
   // The repository that hosts the reusable workflows calls them from its own
-  // checkout, at the caller's commit, rather than at a board release, and
-  // runs its workspace board, which needs no published version.
+  // checkout, at the caller's commit.
   const hosted = new RegExp(
     `uses: ${repository.replaceAll('.', '\\.')}/(\\.github/workflows/_[a-z0-9-]+\\.yml)@\\S+`,
     'g',
   );
-  for (const name of templates('workflows')) {
-    const text = renderTemplate(`workflows/${name}`, policy);
-    const local = text.replace(hosted, 'uses: ./$1');
-    files.set(
-      `.github/workflows/${name}`,
-      local === text
-        ? text
-        : local.replace(/(board_version: )'[^']*'/g, "$1'workspace'"),
-    );
-  }
   const containers = readFileSync(
     new URL('../templates/workflows/dispatch-containers.yml', import.meta.url),
     'utf8',

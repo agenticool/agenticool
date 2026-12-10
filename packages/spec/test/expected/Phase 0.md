@@ -57,3 +57,5 @@ The service is a library with injected ports. Only the storage adapter touches t
 ##### 9.2 Dependency order
 
 P0.1 (@@issue:P0.1@@) -> P0.2 (@@issue:P0.2@@) -> P0.3 (@@issue:P0.3@@) -> P1.1a (@@issue:P1.1a@@) -> P1.1b (@@issue:P1.1b@@) -> P1.2 (@@issue:P1.2@@) -> P1.3 (@@issue:P1.3@@). Phase 2 starts after P1.2 (@@issue:P1.2@@).
+
+Priority: P2. Size: L. severity: none.

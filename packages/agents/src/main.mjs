@@ -106,7 +106,7 @@ export function main(args, base = process.cwd()) {
     }
     let policy;
     try {
-      policy = loadPolicy(base, { sections: ['binding.project'] });
+      policy = loadPolicy(base);
     } catch (error) {
       throw new ReviewNotPosted(
         `cannot load ${POLICY_PATH}: ${/** @type {Error} */ (error).message}`,

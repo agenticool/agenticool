@@ -177,6 +177,11 @@ export function render(plan, text) {
     else if (item.kind === 'epic') bodies[item.key] = epic(item.key);
     else if (item.kind === 'container') bodies[item.key] = container(item.key);
     else bodies[item.key] = leaf(sliceOf(item.key));
+    const severity = item.labels.find((label) =>
+      label.startsWith('severity: '),
+    );
+    bodies[item.key] +=
+      `\n\nPriority: ${item.priority}. Size: ${item.size}. ${severity}.`;
   }
   return bodies;
 

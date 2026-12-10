@@ -76,7 +76,7 @@ export async function main(
       log(`Confirmed plan ${target}.`);
       return 0;
     }
-    const policy = loadPolicy(cwd, { sections: ['binding.project'] });
+    const policy = loadPolicy(cwd);
     const spec = resolve(cwd, target);
     resumable = `agenticool-spec resume ${spec} --state ${state}`;
     statePath = join(state, 'state.json');

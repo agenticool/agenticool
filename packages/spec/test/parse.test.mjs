@@ -17,6 +17,8 @@ const read = (path) =>
 const conforming = read('fixtures/conforming-spec.md');
 const violating = read('fixtures/violating-spec.md');
 const LABELS = [
+  ...['P0', 'P1', 'P2', 'P3'].map((value) => `priority: ${value}`),
+  ...['XS', 'S', 'M', 'L'].map((value) => `size: ${value}`),
   'enhancement',
   'epic',
   'severity: none',
@@ -145,16 +147,20 @@ test('items are numbered in creation order and keyed as the skill keys them', ()
       'Notes service delivery plan',
       'P2',
       'L',
-      ['enhancement', 'severity: none'],
+      ['enhancement', 'severity: none', 'priority: P2', 'size: L'],
     ],
   );
   assert.deepEqual(
     [backlog.priority, backlog.blockedBy, backlog.labels],
-    ['P3', ['P1.2'], ['epic', 'severity: none']],
+    ['P3', ['P1.2'], ['epic', 'severity: none', 'priority: P3', 'size: L']],
   );
   assert.deepEqual(
     [stack.title, stack.priority, stack.labels],
-    ['Note store', 'P2', ['enhancement', 'severity: none']],
+    [
+      'Note store',
+      'P2',
+      ['enhancement', 'severity: none', 'priority: P2', 'size: L'],
+    ],
   );
 });
 
@@ -174,7 +180,7 @@ test('a stack container takes the highest priority of its layers and the first l
   const stack = items.find((i) => i.key === 'Stack P1.1');
   assert.deepEqual(
     [stack?.priority, stack?.labels],
-    ['P1', ['enhancement', 'severity: high']],
+    ['P1', ['enhancement', 'severity: high', 'priority: P1', 'size: L']],
   );
   const root = parse(
     conforming
@@ -817,16 +823,16 @@ test('the tree lists every item in tree order, indented by level, with totals', 
   );
   assert.match(
     tree[1],
-    /^\(1\) +container +- +L +P2 +- +- +enhancement, severity: none +Notes service delivery plan$/,
+    /^\(1\) +container +- +L +P2 +- +- +enhancement, severity: none, priority: P2, size: L +Notes service delivery plan$/,
   );
   assert.match(
     tree[2],
-    /^ {2}\(2\) +epic +P0 +L +P2 +\(1\) +- +epic, severity: none +Foundation$/,
+    /^ {2}\(2\) +epic +P0 +L +P2 +\(1\) +- +epic, severity: none, priority: P2, size: L +Foundation$/,
   );
   assert.match(tree[7], /^ {4}\(5\) +container +P1\.1 +L +P2 +\(3\) +- +/);
   assert.match(
     tree[8],
-    /^ {6}\(9\) +leaf +P1\.1a +S +P2 +\(5\) +\(7\), \(8\) +enhancement, severity: none +Note store write path$/,
+    /^ {6}\(9\) +leaf +P1\.1a +S +P2 +\(5\) +\(7\), \(8\) +enhancement, severity: none, priority: P2, size: S +Note store write path$/,
   );
   assert.match(tree[12], /^ {2}\(4\) +epic +P2 +L +P3 +\(1\) +\(11\) +/);
   assert.deepEqual(tree.slice(-2), [

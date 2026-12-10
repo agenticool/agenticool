@@ -4,7 +4,7 @@
 // generated file is stale so the two tools cannot drift apart.
 //
 // The sources name no repository. The consumer's `policy.json` carries a
-// `binding` (project, board documents, and feature flags), the origin remote
+// `binding` (repository documents and feature flags), the origin remote
 // names the repository, and every `{{placeholder}}` and
 // `{{#feature}}...{{/feature}}` section in a source resolves against them.
 // Shared roles and workflows carry the fixed `ac-` prefix in their names, so
@@ -56,7 +56,7 @@ const LOCAL = {
 
 /** @param {string} base */
 function load(base) {
-  const policy = loadPolicy(base, { sections: ['binding.project'] });
+  const policy = loadPolicy(base);
   binding(policy);
   return policy;
 }

@@ -30,7 +30,7 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/spec-to-issues/<owner>-<repo>-<spec file n
       "title": "Notes service delivery plan",
       "parent": null,
       "blockers": [],
-      "labels": ["enhancement", "severity: none"],
+      "labels": ["enhancement", "severity: none", "priority: P2", "size: L"],
       "priority": "P2",
       "size": "L",
       "predicted": null,
@@ -40,10 +40,6 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/spec-to-issues/<owner>-<repo>-<spec file n
       "sentSha256": null,
       "parentLinked": false,
       "blockersLinked": [],
-      "projectItemId": null,
-      "fieldsSet": false,
-      "triaged": false,
-      "containersReconciled": false,
       "groups": [["P0.1", "P1.2"], ["P0.2", "P2.1"]]
     },
     {
@@ -52,7 +48,7 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/spec-to-issues/<owner>-<repo>-<spec file n
       "title": "Foundation",
       "parent": "Plan",
       "blockers": [],
-      "labels": ["epic", "severity: none"],
+      "labels": ["epic", "severity: none", "priority: P2", "size: L"],
       "priority": "P2",
       "size": "L",
       "predicted": null,
@@ -62,16 +58,13 @@ ${XDG_STATE_HOME:-$HOME/.local/state}/spec-to-issues/<owner>-<repo>-<spec file n
       "sentSha256": null,
       "parentLinked": false,
       "blockersLinked": [],
-      "projectItemId": null,
-      "fieldsSet": false,
-      "triaged": false,
       "groups": null
     }
   ]
 }
 ```
 
-`items` is in creation order: the root container keyed `Plan`, then epics, then containers, then leaves, each in specification order. `id` is the issue's REST `id` (sub-issue and dependency calls need it), `nodeId` its `node_id`. `blockersLinked` lists the blocker keys already linked. `containersReconciled` applies to the root only. The root and each epic also carry `groups`, their independence groups as lists of Plan IDs or `null` when none formed; the root's groups are plan-wide and may name leaves of any epic. Each `bodies/` file already holds the matching record, so no stage writes the record separately. The root has no parent, so stage 3 skips it and its `parentLinked` stays `false`; that is not an unfinished step.
+`items` is in creation order: the root container keyed `Plan`, then epics, then containers, then leaves, each in specification order. `id` is the issue's REST `id` (sub-issue and dependency calls need it), `nodeId` its `node_id`. `blockersLinked` lists the blocker keys already linked. The root and each epic also carry `groups`, their independence groups as lists of Plan IDs or `null` when none formed; the root's groups are plan-wide and may name leaves of any epic. Each `bodies/` file already holds the matching record, so no stage writes the record separately. The root has no parent, so stage 3 skips it and its `parentLinked` stays `false`; that is not an unfinished step.
 
 ## Rules
 

@@ -18,7 +18,7 @@ Read `git show <head>:AGENTS.md` only if the diff changes it. If you can see ano
 
 Read `.agents/review.md` from `origin/main` and follow its assignment, initial-review, and re-review procedure. Reuse supplied facts and retrieve missing or stale evidence as that procedure requires. Initial review covers the full in-scope diff and relevant callers and tests independently. Re-review checks prior findings and subsequent changes, expanding when behavior or evidence changes.
 
-Never: run tests, builds, linters, installs, or project code; edit files; commit; push; touch issues, projects, or PRs; spawn agents. Stay read-only by behavior even when the runtime grants write access.
+Never: run tests, builds, linters, installs, or project code; edit files; commit; push; touch issues or PRs; spawn agents. Stay read-only by behavior even when the runtime grants write access.
 
 Return exactly:
 Verdict: APPROVE | REQUEST CHANGES | BLOCKED

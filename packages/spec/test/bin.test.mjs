@@ -58,6 +58,8 @@ const repository = (names, extra) => {
   return cwd;
 };
 const BASE = [
+  ...['P0', 'P1', 'P2', 'P3'].map((value) => `priority: ${value}`),
+  ...['XS', 'S', 'M', 'L'].map((value) => `size: ${value}`),
   'enhancement',
   'epic',
   'severity: none',
