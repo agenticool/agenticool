@@ -8,6 +8,7 @@ import { renderTemplate, TEMPLATES } from '../src/templates.mjs';
 import {
   AGENT_LOCAL_FILES,
   AGENTS_SECTIONS,
+  POINTERS,
   generate,
   main,
   render,
@@ -55,7 +56,10 @@ const SYNCED = [
   '.github/pull_request_template.md',
   '.github/workflows/dispatch-containers.yml',
   '.gitignore',
+  'AGENTICOOL.md',
   'AGENTS.md',
+  'CLAUDE.md',
+  'opencode.json',
 ];
 
 const gitignoreBlock = [
@@ -92,7 +96,7 @@ function capture(args, base) {
   }
 }
 
-test('a first sync writes the repository templates, the AGENTS.md sections, and the .gitignore block', () => {
+test('a first sync writes repository templates and AGENTICOOL.md rules, and the .gitignore block', () => {
   const value = bound(other);
   value.labels = {
     extra: [
@@ -129,8 +133,8 @@ test('a first sync writes the repository templates, the AGENTS.md sections, and 
   );
   assert.ok(names.includes('area: web'));
 
-  const agents = read(base, 'AGENTS.md');
-  assert.ok(agents.startsWith('# Agent rules\n\n<!-- agenticool-agents'));
+  const agents = read(base, 'AGENTICOOL.md');
+  assert.ok(agents.startsWith('# Agenticool rules\n'));
   assert.doesNotMatch(agents, /\{\{/);
   const order = AGENTS_SECTIONS.map((name) =>
     agents.indexOf(`<!-- agenticool-agents sync: begin ${name} -->\n\n## `),
@@ -158,7 +162,7 @@ test('a first sync writes the repository templates, the AGENTS.md sections, and 
   const infra = consumer(bound(other, { infrastructure: true }));
   sync(infra);
   assert.match(
-    read(infra, 'AGENTS.md'),
+    read(infra, 'AGENTICOOL.md'),
     /Merges, deployments, infrastructure applies, destructive operations/,
   );
 
@@ -200,8 +204,8 @@ test('check reports every missing, edited, or outdated synced file', () => {
   sync(base);
   rmSync(join(base, '.github/workflows/dispatch-containers.yml'));
   writeFileSync(
-    join(base, 'AGENTS.md'),
-    read(base, 'AGENTS.md').replace('## Branch names', '## Branches'),
+    join(base, 'AGENTICOOL.md'),
+    read(base, 'AGENTICOOL.md').replace('## Branch names', '## Branches'),
   );
   writeFileSync(
     join(base, '.gitignore'),
@@ -219,7 +223,7 @@ test('check reports every missing, edited, or outdated synced file', () => {
     '.github/labels.json',
     '.github/workflows/dispatch-containers.yml',
     '.gitignore',
-    'AGENTS.md',
+    'AGENTICOOL.md',
   ];
   assert.deepEqual(syncCheck(base), stale);
 
@@ -247,65 +251,78 @@ test('check reports every missing, edited, or outdated synced file', () => {
   );
 });
 
-test('lines outside the marked blocks are never changed', () => {
-  const head = '# Rules\n\nRepository intro.\n\n## Checks\n\n';
-  const table = '\n| Changed | Run |\n| --- | --- |\n| Docs | `lint` |\n';
-  const tail = '\n## Hard rules\n\n- Keep evidence immutable.\n';
-  const agents = `${head}<!-- agenticool-agents sync: begin delivery -->\nstale\n<!-- agenticool-agents sync: end delivery -->\n${table}${tail}`;
-  const gitignore = 'node_modules/\n.env\n';
+test('sync restores pointers and preserves repository text byte for byte', () => {
+  const own = '# Rules\r\n\r\nRepository checks: npm test.\r\n';
+  const config =
+    '{\n  "theme": "mine",\n  "instructions": ["own.md", "nested.md"],\n  "tools": {"instructions": ["nested"]}\n}\n';
   const base = consumer(bound(policy), {
-    'AGENTS.md': agents,
-    '.gitignore': gitignore,
+    'AGENTS.md': own,
+    'CLAUDE.md': own,
+    'opencode.json': config,
+    'AGENTICOOL.md': 'stale rules',
   });
   sync(base);
-  const text = read(base, 'AGENTS.md');
-  // The existing block is replaced where it stands; the missing ones follow
-  // the repository's own text.
-  assert.ok(
-    text.startsWith(
-      `${head}<!-- agenticool-agents sync: begin delivery -->\n\n## Autonomous delivery\n`,
-    ),
-  );
-  assert.ok(
-    text.includes(
-      `- Before creating or using a worktree, read and follow [Agent worktree isolation](.agents/worktree-isolation.md).`,
-    ),
-  );
-  assert.ok(
-    text.includes(
-      `\n<!-- agenticool-agents sync: end delivery -->\n${table}${tail}\n<!-- agenticool-agents sync: begin checks -->\n`,
-    ),
-  );
-  assert.doesNotMatch(text, /^stale$/m);
-  assert.equal(read(base, '.gitignore'), `${gitignore}\n${gitignoreBlock}\n`);
-
-  // Moving a block keeps it where the repository put it.
-  const moved = text
-    .replace(
-      /<!-- agenticool-agents sync: begin code -->[\s\S]*?end code -->/,
-      '',
-    )
-    .replace(
-      '## Hard rules\n',
-      `## Hard rules\n\n<!-- agenticool-agents sync: begin code -->\nold\n<!-- agenticool-agents sync: end code -->\n`,
-    );
-  writeFileSync(join(base, 'AGENTS.md'), moved);
-  sync(base);
-  const resynced = read(base, 'AGENTS.md');
-  assert.ok(
-    resynced.indexOf('## Code and comments') >
-      resynced.indexOf('## Hard rules'),
-  );
+  for (const [path, pointer] of Object.entries(POINTERS))
+    assert.equal(read(base, path), `${pointer}\n\n${own}`);
   assert.equal(
-    resynced.replace(
-      /<!-- agenticool-agents sync: begin code -->[\s\S]*?end code -->/,
-      '',
-    ),
-    moved.replace(
-      /<!-- agenticool-agents sync: begin code -->[\s\S]*?end code -->/,
-      '',
-    ),
+    read(base, 'opencode.json'),
+    config.replace('["own.md"', '["AGENTICOOL.md", "own.md"'),
   );
+  assert.doesNotMatch(read(base, 'AGENTICOOL.md'), /stale rules/);
+  assert.deepEqual(syncCheck(base), []);
+  // Existing pointers and their surrounding text need no formatting changes.
+  for (const [path, pointer] of Object.entries(POINTERS))
+    writeFileSync(join(base, path), `# Own\n  ${pointer}  \nOwn tail`);
+  const first = new Map(
+    [...Object.keys(POINTERS), 'opencode.json'].map((path) => [
+      path,
+      read(base, path),
+    ]),
+  );
+  sync(base);
+  for (const [path, text] of first) assert.equal(read(base, path), text);
+  // Missing instructions are inserted without rewriting other properties.
+  const missing = '{ "theme": "mine", "nested": {"instructions": []} }';
+  writeFileSync(join(base, 'opencode.json'), missing);
+  sync(base);
+  assert.equal(
+    read(base, 'opencode.json'),
+    missing.replace('{', '{\n  "instructions": ["AGENTICOOL.md"],'),
+  );
+});
+
+test('OpenCode pointer insertion handles empty, nested, escaped, and duplicate keys', () => {
+  for (const text of [
+    '{"instructions": []}',
+    '{"nested": {"instructions": ["x"]}, "instructions": []}',
+    String.raw`{"instr\u0075ctions": ["a\\b\"c"]}`,
+    '{"instructions": ["first"], "instructions": []}',
+  ]) {
+    const base = consumer(bound(policy), { 'opencode.json': text });
+    sync(base);
+    const parsed = JSON.parse(read(base, 'opencode.json'));
+    assert.equal(parsed.instructions[0], 'AGENTICOOL.md');
+    assert.deepEqual(
+      parsed.instructions.slice(1),
+      JSON.parse(text).instructions,
+    );
+    assert.deepEqual(syncCheck(base), []);
+  }
+});
+
+test('invalid OpenCode config fails before sync writes anything', () => {
+  for (const text of [
+    'null',
+    '[]',
+    '{"instructions": "own.md"}',
+    '{"instructions": [1]}',
+    '{',
+  ]) {
+    const base = consumer(bound(policy), { 'opencode.json': text });
+    assert.throws(() => sync(base));
+    assert.throws(() => read(base, 'AGENTICOOL.md'), /ENOENT/);
+    assert.equal(read(base, 'opencode.json'), text);
+  }
 });
 
 test('unbalanced markers fail instead of rewriting the file', () => {
@@ -475,9 +492,9 @@ test('local agent files are ignored while tracked agent files stay tracked', () 
   assert.deepEqual(ignored(base, [...local, ...tracked]), local);
 });
 
-test('AGENTS.md names the review packet that leaf delivery carries', () => {
+test('AGENTICOOL.md names the review packet that leaf delivery carries', () => {
   const base = synced();
-  const agents = read(base, 'AGENTS.md');
+  const agents = read(base, 'AGENTICOOL.md');
   assert.match(
     agents,
     /A review handoff after the final push sends the review packet that leaf delivery defines, taking the base SHA from `git merge-base <base> HEAD`/,
@@ -529,7 +546,7 @@ test('no shared source, AGENTS.md section, repository template, or generated fil
 test('the synced files carry classification and dependency rules, and no workflow naming rules', () => {
   const base = synced();
   assert.doesNotMatch(
-    read(base, 'AGENTS.md'),
+    read(base, 'AGENTICOOL.md'),
     /workflow names|<area>-<purpose>/,
   );
   const triage = read(base, 'ISSUE_TRIAGE.md');

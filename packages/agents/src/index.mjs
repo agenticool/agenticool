@@ -10,6 +10,7 @@ export {
   SOURCES,
   substitute,
 } from './generate.mjs';
+export { init } from './init.mjs';
 export { main } from './main.mjs';
 export {
   parseReviewReport,
@@ -23,6 +24,7 @@ export {
   AGENT_LOCAL_FILES,
   AGENTS_SECTIONS,
   BROWSER_MCP,
+  POINTERS,
   renderSync,
   replaceBlock,
   sync,
