@@ -51,14 +51,15 @@ test("this repository's workflows pass every rule", () => {
   assert.deepEqual(run(ROOT), { code: 0, stdout: '', stderr: '' });
 });
 
-test('only the _board-* workflows in this repository run on workflow_call', () => {
+test('only board and container reusable workflows run on workflow_call', () => {
   const called = readdirSync(join(ROOT, W)).filter(
     (file) =>
       'workflow_call' in
       (parse(readFileSync(join(ROOT, W, file), 'utf8')).on ?? {}),
   );
   assert.ok(called.length > 0);
-  for (const file of called) assert.match(file, /^_board-/, file);
+  for (const file of called)
+    assert.match(file, /^_(?:board-|dispatch-containers\.yml$)/, file);
 });
 
 test('each violation prints its file, job, and rule, and the exit code is 1', () => {
@@ -96,4 +97,20 @@ test('the script runs main and sets the exit code', () => {
   });
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /\[node-version\]/);
+});
+
+test('container reusable workflow authenticates with GITHUB_TOKEN and no secret', () => {
+  const workflow = parse(
+    readFileSync(join(ROOT, W, '_dispatch-containers.yml'), 'utf8'),
+  );
+  assert.deepEqual(workflow.permissions, { contents: 'read', issues: 'write' });
+  assert.equal(workflow.on.workflow_call.secrets, undefined);
+  const steps = workflow.jobs['reconcile-containers'].steps;
+  const reconcile = steps.find(
+    (/** @type {any} */ step) =>
+      step.name === 'Reconcile containers and ancestors',
+  );
+  assert.equal(reconcile.env.GH_TOKEN, '${{ github.token }}');
+  assert.match(reconcile.run, /agenticool-dispatch containers/);
+  assert.match(reconcile.run, /--sweep/);
 });

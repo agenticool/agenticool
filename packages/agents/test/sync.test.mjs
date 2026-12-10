@@ -57,6 +57,7 @@ const SYNCED = [
   '.github/workflows/board-pr-issue-status.yml',
   '.github/workflows/board-pr-metadata.yml',
   '.github/workflows/board-project-membership.yml',
+  '.github/workflows/dispatch-containers.yml',
   '.gitignore',
   'AGENTS.md',
 ];
@@ -612,4 +613,27 @@ test('the synced files carry the Status and dependency rules, and no workflow na
   assert.ok(
     dependencies.includes(`.agents/skills/ac-implement/references/delivery.md`),
   );
+});
+
+test('container callers use only GITHUB_TOKEN and select hosted or pinned dispatch', () => {
+  for (const repository of ['agenticool/agenticool', 'example/other']) {
+    const base = consumer({ ...bound(other), repository });
+    sync(base);
+    const text = read(base, '.github/workflows/dispatch-containers.yml');
+    assert.match(text, /types: \[closed, reopened\]/);
+    assert.match(text, /issues: write/);
+    assert.match(text, /group: dispatch-containers/);
+    assert.doesNotMatch(text, /secrets:|project_token/);
+    if (repository === 'agenticool/agenticool') {
+      assert.match(
+        text,
+        /uses: \.\/\.github\/workflows\/_dispatch-containers\.yml/,
+      );
+      assert.match(text, /dispatch_version: 'workspace'/);
+    } else {
+      assert.match(text, /_dispatch-containers\.yml@agents-v/);
+      assert.doesNotMatch(text, /workspace/);
+      assert.match(text, /dispatch_version: 'latest'/);
+    }
+  }
 });
