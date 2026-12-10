@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +58,30 @@ test('freshness build includes runtime resources and rejects stale bundles and t
     '{}',
   );
   assert.equal(run('--check').status, 0);
-  for (const path of ['dist/check.mjs', 'templates/template.md']) {
+  renameSync(
+    join(base, 'packages/agents/sources/nested/check.md'),
+    join(base, 'packages/agents/sources/nested/renamed.md'),
+  );
+  renameSync(
+    join(base, 'packages/agents/templates/template.md'),
+    join(base, 'packages/agents/templates/renamed.md'),
+  );
+  const obsolete = run('--check');
+  assert.equal(obsolete.status, 1);
+  assert.match(obsolete.stderr, /Freshness artifact has obsolete files/);
+  assert.equal(run().status, 0);
+  assert.ok(!existsSync(join(base, 'freshness/sources/nested/check.md')));
+  assert.ok(!existsSync(join(base, 'freshness/templates/template.md')));
+  assert.equal(
+    readFileSync(join(base, 'freshness/sources/nested/renamed.md'), 'utf8'),
+    'Source',
+  );
+  assert.equal(
+    readFileSync(join(base, 'freshness/templates/renamed.md'), 'utf8'),
+    'Template',
+  );
+  assert.equal(run('--check').status, 0);
+  for (const path of ['dist/check.mjs', 'templates/renamed.md']) {
     writeFileSync(join(base, 'freshness', path), 'stale');
     const result = run('--check');
     assert.equal(result.status, 1);

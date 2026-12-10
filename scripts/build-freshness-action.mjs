@@ -1,5 +1,11 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { build } from 'esbuild';
 
 const result = await build({
@@ -32,6 +38,25 @@ for (const directory of ['sources', 'templates'])
       copy(source, source.replace('packages/agents', 'freshness'));
     }
 copy('packages/agents/package.json', 'freshness/package.json');
+const expected = new Set(outputs.map((output) => resolve(output.path)));
+for (const directory of [
+  'freshness/dist',
+  'freshness/sources',
+  'freshness/templates',
+]) {
+  if (process.argv.includes('--check')) {
+    for (const entry of readdirSync(directory, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      const path = `${entry.parentPath}/${entry.name}`;
+      if (!entry.isDirectory() && !expected.has(resolve(path)))
+        throw new Error(
+          'Freshness artifact has obsolete files; run npm run action:build',
+        );
+    }
+  } else rmSync(directory, { recursive: true, force: true });
+}
 for (const output of outputs) {
   if (process.argv.includes('--check')) {
     if (!readFileSync(output.path).equals(output.contents))
