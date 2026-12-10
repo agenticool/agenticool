@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadPolicy } from '@agenticool/core';
+import { loadPolicy, validatePolicy } from '@agenticool/core';
 import {
   claimRecord,
   deliveryQueue,
@@ -1029,6 +1029,73 @@ test('record markers carry no repository prefix', () => {
   assert.deepEqual(
     grouped.rows.map((row) => row.groups),
     [[], []],
+  );
+});
+
+test('the configured legacy prefix preserves queue decisions across adoption', () => {
+  const migrated = loadPolicy(clone);
+  migrated.binding.legacyRecordPrefix = 'acme';
+  validatePolicy(migrated);
+
+  const previousClaim = comment(
+    claimed().body.replace('claim ', 'acme-claim '),
+  );
+  const wrongPrefix = comment(claimed().body.replace('claim ', 'other-claim '));
+  const release = comment(
+    '<!-- claim {"agent":"delivery","released":true} -->',
+  );
+  const previousRelease = comment(
+    release.body.replace('claim ', 'acme-claim '),
+  );
+  const medium = comment(
+    '<!-- acme-effort {"effort":"medium","rule":"user override","evidence":"request","reason":"explicit medium"} -->',
+  );
+  const legacyGroups = planBodies[10].replaceAll(
+    'independence-groups',
+    'acme-independence-groups',
+  );
+  const { api } = fixture({
+    ...plan,
+    bodies: {
+      ...planBodies,
+      10: legacyGroups,
+      20: record('- g1: #1', '- g2: #2'),
+    },
+    comments: {
+      1: [previousClaim, { ...release, author_association: 'NONE' }],
+      2: [previousClaim, release, medium, effortComment(laterHigh())],
+      3: [claimed(), previousRelease],
+      4: [wrongPrefix],
+    },
+  });
+  const { rows, errors } = deliveryQueue(migrated, 10, {
+    api,
+    actor: 'delivery',
+    worktrees: ['/repo/.codex/worktrees/one'],
+  });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    rows.map((row) => row.state),
+    ['resume', 'ready', 'ready', 'ready'],
+  );
+  assert.deepEqual(rows[0].claim, claimRecord([claimed()]));
+  assert.equal(rows[1].effort.rule, 'user override');
+  assert.deepEqual(rows[1].groups, ['10/g1', '20/g2']);
+  assert.deepEqual(candidates(rows), { 1: [], 2: [3], 3: [2], 4: [] });
+
+  const unpaired = fixture({
+    ...plan,
+    bodies: { ...planBodies, 10: legacyGroups.replace('/acme-', '/') },
+  });
+  assert.deepEqual(candidates(deliveryQueue(migrated, 10, unpaired).rows), {
+    1: [],
+    2: [],
+    3: [],
+    4: [],
+  });
+  assert.throws(
+    () => validatePolicy({ binding: { legacyRecordPrefix: 'a|b' } }),
+    /binding\.legacyRecordPrefix must match/,
   );
 });
 

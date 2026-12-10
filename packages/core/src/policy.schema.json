@@ -16,6 +16,11 @@
           "type": "string",
           "minLength": 1
         },
+        "legacyRecordPrefix": {
+          "description": "Prefix of existing delivery record markers, without the trailing hyphen.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
         "project": {
           "description": "The GitHub Projects v2 board that tracks delivery.",
           "type": "object",

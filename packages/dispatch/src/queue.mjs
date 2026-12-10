@@ -68,12 +68,22 @@ export function restClient(run = execFileSync) {
   return { get, list };
 }
 
+/** @param {string} [legacyPrefix] */
+function recordPrefixPattern(legacyPrefix) {
+  if (!legacyPrefix) return '';
+  const literal = legacyPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return `(?:${literal}-)?`;
+}
+
 /**
  * The active claim on an issue, from its comments in order.
  * @param {any[]} comments
+ * @param {string} [legacyPrefix]
  */
-export function claimRecord(comments) {
-  const marker = /<!-- claim ([^\n]*?) -->/;
+export function claimRecord(comments, legacyPrefix) {
+  const marker = new RegExp(
+    `<!-- ${recordPrefixPattern(legacyPrefix)}claim ([^\\n]*?) -->`,
+  );
   /** @type {any} */
   let active = null;
   for (const comment of comments) {
@@ -123,7 +133,8 @@ export function claimRecord(comments) {
  * @param {Policy} policy
  */
 export function effortRecord(comments, policy) {
-  const marker = /<!-- effort ([^\n]*?) -->/;
+  const prefix = recordPrefixPattern(policy.binding?.legacyRecordPrefix);
+  const marker = new RegExp(`<!-- ${prefix}effort ([^\\n]*?) -->`);
   let decision;
   let constraint;
   let transitions = 0;
@@ -331,11 +342,15 @@ export function ownershipNotes(body = '') {
  * @param {Map<number, Node>} nodes
  * @param {any[]} rows
  * @param {(n: number) => any} merged
+ * @param {string} [legacyPrefix]
  */
-function parallelMetadata(nodes, rows, merged) {
+function parallelMetadata(nodes, rows, merged, legacyPrefix) {
   const byNumber = new Map(rows.map((row) => [row.issue, row]));
-  const record =
-    /<!-- independence-groups -->([\s\S]*?)<!-- \/independence-groups -->/g;
+  const prefix = recordPrefixPattern(legacyPrefix);
+  const record = new RegExp(
+    `<!-- (${prefix})independence-groups -->([\\s\\S]*?)<!-- /\\1independence-groups -->`,
+    'g',
+  );
   /**
    * @param {number} n
    * @param {Set<number>} [result]
@@ -372,7 +387,7 @@ function parallelMetadata(nodes, rows, merged) {
     const leaves = subtreeLeaves(container);
     const groups = new Map();
     let valid = true;
-    for (const [index, line] of matches[0][1]
+    for (const [index, line] of matches[0][2]
       .split('\n')
       .map((/** @type {string} */ line) => line.trim())
       .filter(Boolean)
@@ -602,7 +617,10 @@ export function deliveryQueue(
           entry.content?.repository_url?.endsWith(`/repos/${repository}`),
       );
       const metadata = fieldValues(item, fields);
-      const claim = claimRecord(node.comments ?? []);
+      const claim = claimRecord(
+        node.comments ?? [],
+        policy.binding?.legacyRecordPrefix,
+      );
       const pr = merged(n) ?? open(n);
       const branch =
         claim?.branch ??
@@ -691,7 +709,7 @@ export function deliveryQueue(
       };
     }
   });
-  parallelMetadata(nodes, rows, merged);
+  parallelMetadata(nodes, rows, merged, policy.binding?.legacyRecordPrefix);
   return { rows, errors };
 }
 

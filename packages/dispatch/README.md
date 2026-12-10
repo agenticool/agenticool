@@ -65,4 +65,5 @@ The repository whose issues, pull requests, and branches `queue` and `branch-nam
 | Key | Meaning |
 | --- | --- |
 | `binding.project` | Project whose `Status`, `Priority`, and `Size` fields are read; `ownerType: "organization"` reads it under `orgs/` |
+| `binding.legacyRecordPrefix` | Optional prefix of existing claim, effort, and independence-group markers, without the trailing hyphen. Use lowercase letters, digits, and hyphens. The queue reads both formats, and new records use the unprefixed format. |
 | `implementationEffort` | Optional effort rubric for recorded decisions; defaults to the one that ships in `@agenticool/core` |
