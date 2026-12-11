@@ -1,7 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { loadPolicy } from '@agenticool/core';
 import { main } from './main.mjs';
 
 /**
@@ -56,7 +63,46 @@ export function runFreshness(env = process.env) {
       GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`,
     });
     git(['checkout', '--detach', 'FETCH_HEAD']);
-    return main(['check'], base);
+    try {
+      const root = realpathSync(base);
+      /** @param {string} path */
+      const contained = (path) => {
+        const local = relative(root, path);
+        if (isAbsolute(local) || local === '..' || local.startsWith(`..${sep}`))
+          throw new Error('Path escapes checkout');
+      };
+      /** @param {string} path @param {Set<string>} parents */
+      const inspect = (path, parents) => {
+        const target = realpathSync(path);
+        contained(target);
+        if (!statSync(target).isDirectory()) return;
+        if (parents.has(target)) throw new Error('Cyclic checkout path');
+        const next = new Set([...parents, target]);
+        for (const name of readdirSync(path)) inspect(join(path, name), next);
+      };
+      // Inspect links before loading even the policy; never traverse Git metadata.
+      for (const name of readdirSync(base))
+        if (name !== '.git') inspect(join(base, name), new Set([root]));
+      const policy = loadPolicy(base);
+      const docs = policy.binding?.docs;
+      for (const path of [
+        docs?.triage,
+        docs?.workflow,
+        ...(docs?.guides ?? []),
+        ...(policy.binding?.infrastructure?.accountChecks ?? []),
+      ]) {
+        if (path === undefined) continue;
+        if (isAbsolute(path) || path.split(sep).includes('..'))
+          throw new Error('Unsafe policy path');
+        contained(resolve(root, path));
+      }
+      return main(['check'], base);
+    } catch {
+      // Parser and filesystem errors can contain untrusted file contents.
+      throw new Error(
+        'Freshness check failed: invalid or unsafe checkout data',
+      );
+    }
   } finally {
     rmSync(base, { recursive: true, force: true });
   }

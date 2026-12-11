@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,6 +66,77 @@ test('source and standalone bundle check the PR merge SHA without running consum
     'Stale sync',
   );
   const synced = git('rev-parse', 'HEAD');
+  const outside = mkdtempSync(join(tmpdir(), 'freshness-outside-'));
+  const secret = 'SYNTHETIC_EXTERNAL_CONTENT_DO_NOT_LOG';
+  writeFileSync(join(outside, 'private.json'), secret);
+  /** @type {string[]} */
+  const unsafe = [];
+  const commitUnsafe = () => {
+    git('add', '.');
+    git(
+      '-c',
+      'user.name=Fixture',
+      '-c',
+      'user.email=fixture@example.invalid',
+      'commit',
+      '-qm',
+      'Unsafe checkout fixture',
+    );
+    unsafe.push(git('rev-parse', 'HEAD'));
+  };
+  for (const path of [
+    '.agents/policy.json',
+    '.agents',
+    '.github',
+    '.codex/agents',
+  ]) {
+    const target = join(base, path);
+    const backup = join(outside, 'backup');
+    cpSync(target, backup, { recursive: true });
+    rmSync(target, { recursive: true });
+    symlinkSync(
+      path.endsWith('.json') ? join(outside, 'private.json') : outside,
+      target,
+    );
+    commitUnsafe();
+    rmSync(target);
+    cpSync(backup, target, { recursive: true });
+    rmSync(backup, { recursive: true });
+  }
+  const policyPath = join(base, '.agents/policy.json');
+  const originalPolicy = readFileSync(policyPath, 'utf8');
+  for (const path of [
+    join(outside, 'private.json'),
+    '../outside/private.json',
+    'nested/link/../../private.json',
+  ]) {
+    const value = JSON.parse(originalPolicy);
+    value.binding.docs.triage = path;
+    writeFileSync(policyPath, JSON.stringify(value));
+    commitUnsafe();
+  }
+  writeFileSync(policyPath, secret);
+  commitUnsafe();
+  writeFileSync(policyPath, originalPolicy);
+  symlinkSync('.', join(base, 'cycle'));
+  commitUnsafe();
+  rmSync(join(base, 'cycle'));
+  symlinkSync('missing', join(base, 'dangling'));
+  commitUnsafe();
+  rmSync(join(base, 'dangling'));
+  sync(base);
+  symlinkSync('AGENTS.md', join(base, 'internal-link'));
+  git('add', '.');
+  git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=fixture@example.invalid',
+    'commit',
+    '-qm',
+    'Contained link',
+  );
+  const contained = git('rev-parse', 'HEAD');
   const bin = mkdtempSync(join(tmpdir(), 'freshness-git-'));
   const log = join(bin, 'git-log');
   const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -100,6 +174,11 @@ process.exit(r.status ?? 1);
     assert.equal(runFreshness(env), 0);
     assert.equal(runFreshness({ ...env, GITHUB_SHA: generated }), 1);
     assert.equal(runFreshness({ ...env, GITHUB_SHA: synced }), 1);
+    assert.equal(runFreshness({ ...env, GITHUB_SHA: contained }), 0);
+    for (const sha of unsafe)
+      assert.throws(() => runFreshness({ ...env, GITHUB_SHA: sha }), {
+        message: 'Freshness check failed: invalid or unsafe checkout data',
+      });
   } finally {
     process.env.PATH = savedPath;
   }
@@ -111,6 +190,15 @@ process.exit(r.status ?? 1);
     [fresh, 0, ''],
     [generated, 1, 'Generated agent definitions'],
     [synced, 1, 'Synced repository files'],
+    [contained, 0, ''],
+    ...unsafe.map(
+      (sha) =>
+        /** @type {[string, number, string]} */ ([
+          sha,
+          1,
+          'Freshness action failed; check the workflow inputs and checkout data',
+        ]),
+    ),
   ];
   for (const [sha, expected, message] of cases) {
     const result = spawnSync(process.execPath, [bundle], {
@@ -120,6 +208,8 @@ process.exit(r.status ?? 1);
     });
     assert.equal(result.status, expected, result.stderr);
     assert.ok(result.stderr.includes(message));
+    assert.ok(!`${result.stdout}${result.stderr}`.includes(secret));
+    assert.ok(!`${result.stdout}${result.stderr}`.includes(outside));
   }
   const records = readFileSync(log, 'utf8')
     .trim()
