@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -68,6 +75,32 @@ test('init refuses each existing instruction file without writing anything', () 
     assert.deepEqual(readdirSync(base), before);
     assert.equal(readFileSync(join(base, path), 'utf8'), 'own content');
     assert.equal(existsSync(join(base, '.agents')), false);
+  }
+});
+
+test('init refuses dangling instruction symlinks before creating any outputs', () => {
+  for (const path of [
+    'CLAUDE.md',
+    'AGENTS.md',
+    'opencode.json',
+    'AGENTICOOL.md',
+  ]) {
+    const base = clone('example/empty');
+    const target = 'missing-instructions';
+    symlinkSync(target, join(base, path));
+    const before = readdirSync(base);
+    const result = spawnSync(process.execPath, [BIN, 'init'], {
+      cwd: base,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(`${path} already exists`));
+    assert.match(result.stderr, /migration guide/);
+    assert.deepEqual(readdirSync(base), before);
+    assert.equal(readlinkSync(join(base, path)), target);
+    assert.equal(existsSync(join(base, target)), false);
+    for (const output of ['.agents', '.claude', '.codex'])
+      assert.equal(existsSync(join(base, output)), false, output);
   }
 });
 

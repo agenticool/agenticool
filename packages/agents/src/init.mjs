@@ -1,5 +1,5 @@
 // First-time setup refuses existing instruction files before writing anything.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { originRepository, POLICY_PATH } from '@agenticool/core';
 import { generate } from './generate.mjs';
@@ -13,7 +13,7 @@ export function init(base = process.cwd()) {
     'opencode.json',
     'AGENTICOOL.md',
   ])
-    if (existsSync(join(base, path)))
+    if (lstatSync(join(base, path), { throwIfNoEntry: false }))
       throw new Error(
         `${path} already exists. Follow the migration guide in @agenticool/agents README, then run agenticool-agents generate and sync.`,
       );
