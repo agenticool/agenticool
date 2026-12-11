@@ -320,6 +320,8 @@ test('multiline code spans do not replace active pointers', () => {
       `Example \`\n${pointer}\n\` text.\n`,
       `Example \`\` with a \`\n${pointer}\n\`\` text.\n`,
       `Example \`\n${pointer}\n\\\` text.\n`,
+      `Example \`\n    continuation\n${pointer}\n\`\n`,
+      `Example \`\r\n\tcontinuation\r\n${pointer}\r\n\`\r\n`,
     ]) {
       const base = consumer(bound(policy), { [path]: example });
       assert.ok(syncCheck(base).includes(path));

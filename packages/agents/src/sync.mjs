@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { binding, loadPolicy } from '@agenticool/core';
+import { fromMarkdown } from 'mdast-util-from-markdown';
 import { renderTemplate, TEMPLATES } from './templates.mjs';
 import { include, substitute } from './generate.mjs';
 
@@ -184,41 +185,32 @@ export const POINTERS = {
  * @param {string} pointer
  */
 function markdownPointer(text, pointer) {
-  let fence = '';
-  const prose = [];
-  for (const line of text.split(/\r?\n/)) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (fence) {
-      if (
-        marker &&
-        marker[1][0] === fence[0] &&
-        marker[1].length >= fence.length &&
-        !marker[2].trim()
+  const candidates = [...text.matchAll(/[^\r\n]+/g)]
+    .filter(([line]) => line.trim() === pointer)
+    .map((match) => match.index + match[0].indexOf(pointer));
+  if (candidates.length) {
+    /** @type {import('mdast').Nodes[]} */
+    const nodes = [fromMarkdown(text)];
+    /** @type {Array<{ start: number, end: number }>} */
+    const code = [];
+    for (const node of nodes) {
+      if ('children' in node) {
+        for (const child of node.children) nodes.push(child);
+      }
+      if (node.type === 'code' || node.type === 'inlineCode') {
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        if (start !== undefined && end !== undefined) code.push({ start, end });
+      }
+    }
+    if (
+      candidates.some(
+        (offset) =>
+          !code.some(({ start, end }) => start <= offset && offset < end),
       )
-        fence = '';
-      prose.push('');
-      continue;
-    }
-    if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
-      fence = marker[1];
-      prose.push('');
-      continue;
-    }
-    prose.push(/^(?: {4}|\t)/.test(line) ? '' : line);
+    )
+      return text;
   }
-  // Code spans can cross lines within a paragraph, and only equal tick runs close them.
-  const active = prose
-    .join('\n')
-    .split(/\n[ \t]*\n/)
-    .some((paragraph) =>
-      paragraph
-        .replace(/\\.|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (match, ticks) =>
-          ticks ? match.replace(/[^\n]/g, ' ') : match,
-        )
-        .split('\n')
-        .some((line) => line.trim() === pointer),
-    );
-  if (active) return text;
   return `${pointer}\n${text ? `\n${text}` : ''}`;
 }
 
