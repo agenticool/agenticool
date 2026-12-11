@@ -1,0 +1,76 @@
+name: 'Release: standalone actions'
+run-name: Export actions from ${{ github.event.release.tag_name || inputs.tag }}
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable dispatch-vX.Y.Z or agents-vX.Y.Z release tag to export again
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-action-exports
+  cancel-in-progress: false
+
+jobs:
+  export-action:
+    name: Build and export the released action
+    if: vars.ACTION_EXPORT_ENABLED == 'true' && (startsWith(github.event.release.tag_name || inputs.tag, 'dispatch-v') || startsWith(github.event.release.tag_name || inputs.tag, 'agents-v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out released source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+
+      - name: Validate release and credentials
+        id: target
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          APP_ID: ${{ vars.ACTION_EXPORT_APP_ID }}
+          APP_KEY: ${{ secrets.ACTION_EXPORT_APP_PRIVATE_KEY }}
+        run: |
+          test -n "$APP_ID" && test -n "$APP_KEY"
+          node --input-type=module -e 'import {releaseTarget} from "./scripts/export-action.mjs"; import {appendFileSync} from "node:fs"; appendFileSync(process.env.GITHUB_OUTPUT, `repository=${releaseTarget(process.env.RELEASE_TAG).repository}\n`);'
+
+      - name: Install build dependencies
+        run: npm ci
+
+      - name: Build released artifacts
+        run: npm run action:build
+
+      - name: Create target repository token
+        id: export-token
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.ACTION_EXPORT_APP_ID }}
+          private-key: ${{ secrets.ACTION_EXPORT_APP_PRIVATE_KEY }}
+          owner: agenticool
+          repositories: ${{ steps.target.outputs.repository }}
+          permission-contents: write
+
+      - name: Export version and major tags
+        env:
+          EXPORT_TOKEN: ${{ steps.export-token.outputs.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TARGET_REPOSITORY: ${{ steps.target.outputs.repository }}
+        run: |
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$EXPORT_TOKEN" | base64 -w0)"
+          node scripts/export-action.mjs "$RELEASE_TAG" "https://github.com/agenticool/$TARGET_REPOSITORY.git"

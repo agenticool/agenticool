@@ -67,6 +67,8 @@ npm run check   # format, lint, typecheck, and tests with a 90% coverage gate
 
 ## Releases
 
+Standalone actions export to dedicated repositories through a separately activated workflow. See [action releases](docs/action-releases.md) for target names, scoped credentials, version tags, and retry instructions.
+
 Each package has its own version, changelog, and tag (`<package>-vX.Y.Z`). release-please reads the Conventional Commit title of each squash-merged pull request and keeps one release pull request open for every package with pending changes. Its `node-workspace` plugin bumps a package whenever an internal dependency it uses is released. Merging the release pull request creates the releases, and the `Release: packages` workflow stages the released packages on npm with provenance. A maintainer approves each staged version with 2FA, in the Staged Packages tab on npmjs.com or with `npm stage list` and `npm stage approve <stage-id>`, before it is installable. To stage packages again without a new release, run the workflow by hand with `stage` set to their paths, such as `gh workflow run release-packages.yml -f stage='packages/core packages/agents'`.
 
 Releases start once a release GitHub App is configured. Until then, the `Release: packages` workflow warns that `RELEASE_PLEASE_APP_ID` is not set and skips releases, because this organization does not let `GITHUB_TOKEN` create pull requests. Full releases need:
