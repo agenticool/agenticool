@@ -4,3 +4,9 @@ package-lock.json
 **/*.md
 # release-please writes these.
 .release-please-manifest.json
+
+# Generated freshness action resources
+freshness/dist/
+freshness/sources/
+freshness/templates/
+freshness/package.json

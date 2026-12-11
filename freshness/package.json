@@ -1,0 +1,35 @@
+{
+  "name": "@agenticool/agents",
+  "version": "0.1.1",
+  "description": "Shared Claude Code and Codex agents and skills, the generator that renders them for a repository, the review publisher, and the sync that keeps a repository's issue templates and shared agent rules current.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "bin": {
+    "agenticool-agents": "./bin/agenticool-agents.mjs"
+  },
+  "files": [
+    "bin",
+    "sources",
+    "src",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=24.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticool/agenticool.git",
+    "directory": "packages/agents"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@agenticool/core": "^0.1.1",
+    "yaml": "^2.9.1"
+  }
+}
