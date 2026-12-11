@@ -8746,13 +8746,16 @@ function runFreshness(env = process.env) {
         if (isAbsolute(local) || local === ".." || local.startsWith(`..${sep}`))
           throw new Error("Path escapes checkout");
       };
+      const inspected = /* @__PURE__ */ new Set();
       const inspect = (path, parents) => {
         const target = realpathSync(path);
         contained(target);
         if (!statSync2(target).isDirectory()) return;
         if (parents.has(target)) throw new Error("Cyclic checkout path");
+        if (inspected.has(target)) return;
         const next = /* @__PURE__ */ new Set([...parents, target]);
         for (const name of readdirSync3(path)) inspect(join4(path, name), next);
+        inspected.add(target);
       };
       for (const name of readdirSync3(base))
         if (name !== ".git") inspect(join4(base, name), /* @__PURE__ */ new Set([root]));

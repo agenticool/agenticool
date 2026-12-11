@@ -4,6 +4,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -126,6 +127,10 @@ test('source and standalone bundle check the PR merge SHA without running consum
   rmSync(join(base, 'dangling'));
   sync(base);
   symlinkSync('AGENTS.md', join(base, 'internal-link'));
+  mkdirSync(join(base, 'fixture-tree/nested'), { recursive: true });
+  writeFileSync(join(base, 'fixture-tree/nested/data.txt'), 'ordinary fixture');
+  symlinkSync('fixture-tree', join(base, 'alias-a'));
+  symlinkSync('fixture-tree', join(base, 'alias-b'));
   git('add', '.');
   git(
     '-c',
@@ -185,6 +190,42 @@ process.exit(r.status ?? 1);
   const bundle = fileURLToPath(
     new URL('../../../freshness/dist/check.mjs', import.meta.url),
   );
+  const inspectedLog = join(bin, 'inspected-log');
+  const preload = join(bin, 'count-inspections.mjs');
+  writeFileSync(
+    preload,
+    `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const original = fs.readdirSync;
+fs.readdirSync = function (...args) {
+  const target = fs.realpathSync(args[0]);
+  if (/[/]fixture-tree([/]nested)?$/.test(target))
+    fs.appendFileSync(${JSON.stringify(inspectedLog)}, target + '\\n');
+  return original.apply(this, args);
+};
+syncBuiltinESMExports();
+`,
+  );
+  const source = fileURLToPath(
+    new URL('../src/freshness-entry.mjs', import.meta.url),
+  );
+  for (const entry of [source, bundle]) {
+    writeFileSync(inspectedLog, '');
+    const result = spawnSync(process.execPath, ['--import', preload, entry], {
+      env: { ...env, GITHUB_SHA: contained },
+      cwd: bin,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const inspected = readFileSync(inspectedLog, 'utf8').trim().split('\n');
+    assert.equal(
+      inspected.length,
+      2,
+      'each canonical fixture directory is read once',
+    );
+    assert.equal(new Set(inspected).size, 2);
+  }
   /** @type {[string, number, string][]} */
   const cases = [
     [fresh, 0, ''],

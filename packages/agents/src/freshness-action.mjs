@@ -71,14 +71,17 @@ export function runFreshness(env = process.env) {
         if (isAbsolute(local) || local === '..' || local.startsWith(`..${sep}`))
           throw new Error('Path escapes checkout');
       };
+      const inspected = new Set();
       /** @param {string} path @param {Set<string>} parents */
       const inspect = (path, parents) => {
         const target = realpathSync(path);
         contained(target);
         if (!statSync(target).isDirectory()) return;
         if (parents.has(target)) throw new Error('Cyclic checkout path');
+        if (inspected.has(target)) return;
         const next = new Set([...parents, target]);
         for (const name of readdirSync(path)) inspect(join(path, name), next);
+        inspected.add(target);
       };
       // Inspect links before loading even the policy; never traverse Git metadata.
       for (const name of readdirSync(base))
