@@ -15,7 +15,9 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test --experimental-test-coverage --test-coverage-include=\"packages/*/src/**/*.mjs\" --test-coverage-include=\"scripts/**/*.mjs\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 \"test/**/*.test.mjs\" \"packages/*/test/**/*.test.mjs\"",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run agents:check && npm run workflows:lint",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run agents:check && npm run workflows:lint && npm run action:check",
+    "action:build": "node scripts/build-containers-action.mjs",
+    "action:check": "node scripts/build-containers-action.mjs --check",
     "agents:check": "agenticool-agents check",
     "workflows:lint": "node scripts/workflow-lint.mjs"
   },
@@ -23,6 +25,7 @@
     "@eslint/js": "10.0.1",
     "@eslint/markdown": "8.0.3",
     "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
     "eslint": "10.12.0",
     "eslint-config-prettier": "10.1.8",
     "globals": "17.13.0",
