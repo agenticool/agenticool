@@ -158,3 +158,5 @@ Fill every placeholder with `#9999999` and count characters. The result must be 
 - g2: #9999999
 <!-- /independence-groups -->
 ```
+
+Every rendered body ends with its classification metadata: `Priority: P#. Size: XS|S|M|L. severity: <value>.` Independence records follow this metadata.

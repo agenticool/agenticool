@@ -72,9 +72,9 @@ test('substitute resolves every placeholder and feature section', () => {
     () => substitute('{{prefix}}implement', policy),
     /Unknown placeholder: prefix/,
   );
-  assert.equal(
-    substitute('gh api {{project.restPath}}/fields', other),
-    'gh api users/example/projectsV2/7/fields',
+  assert.throws(
+    () => substitute('{{project.restPath}}', other),
+    /Unknown placeholder/,
   );
   assert.throws(
     () => substitute('{{#magic}}x{{/magic}}', policy),
@@ -600,11 +600,10 @@ test('generate writes every file and check reports stale or orphaned output', ()
   );
 });
 
-test('a policy with only the project and features generates and syncs a complete agent set', () => {
+test('a policy with only features generates and syncs a complete agent set', () => {
   const base = consumer({
     repository: 'acme/widgets',
     binding: {
-      project: { owner: 'acme', number: 1, name: 'Widgets delivery' },
       features: {},
     },
   });
@@ -706,12 +705,9 @@ test('a role without a policy entry or source is rejected', () => {
 test('an incomplete binding fails before anything is generated', () => {
   const base = consumer({
     ...policy,
-    binding: { ...policy.binding, project: undefined },
+    binding: undefined,
   });
-  assert.throws(
-    () => generate(base),
-    /policy\.json is missing binding\.project/,
-  );
+  assert.throws(() => generate(base), /binding is missing binding/);
 });
 
 test('the shared rules land in .agents with the binding resolved', () => {

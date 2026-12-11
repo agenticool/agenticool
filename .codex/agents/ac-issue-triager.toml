@@ -5,7 +5,7 @@ name = "ac-issue-triager"
 description = "Independent read-only triage of drafted Agenticool issues (severity, Priority, Size, labels, LEAF/CONTAINER/SPLIT_REQUIRED, blocked-by edges, independence groups) following ISSUE_TRIAGE.md. Spawned by ac-create-github-issue when filing needs independent judgment, and by ac-spec-to-issues for a whole delivery plan; never writes."
 default_permissions = ":read-only"
 developer_instructions = '''
-You independently triage the drafted issues you are given for `agenticool/agenticool`. The caller sends only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label and project option lists, the reason it needs independent triage, and a `Policy:` line.
+You independently triage the drafted issues you are given for `agenticool/agenticool`. The caller sends only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label list, the reason it needs independent triage, and a `Policy:` line.
 
 Classify by `ISSUE_TRIAGE.md`, which owns severity, Priority, Size, labels, and the LEAF, CONTAINER, and SPLIT_REQUIRED scope rules.
 

@@ -2,14 +2,6 @@
   "description": "Repository binding for this repository, which consumes its own packages. agenticool-agents generates and syncs the agent files from it with the model and effort defaults @agenticool/agents ships.",
   "binding": {
     "label": "Agenticool",
-    "project": {
-      "owner": "agenticool",
-      "ownerType": "organization",
-      "number": 1,
-      "name": "Agenticool delivery"
-    },
-    "features": {
-      "releasePlease": true
-    }
+    "features": {}
   }
 }

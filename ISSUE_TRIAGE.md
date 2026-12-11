@@ -1,8 +1,6 @@
 # Issue triage
 
-This file owns classification. The board workflows in `.github/workflows/board-*.yml` apply it to the project.
-
-Use [Agenticool delivery](https://github.com/orgs/agenticool/projects/1) for Priority, Size, and Status. Default Priority is **P2**. Assign one severity label to every issue, including containers.
+This file owns classification. Record priority and size as `priority: P#` and `size: XS|S|M|L` labels and in the issue body. Default priority is **P2**. Assign one severity label to every issue, including containers.
 
 | Severity | Meaning | Default priority |
 | --- | --- | --- |
@@ -21,18 +19,6 @@ Deadlines and blocking dependencies can raise priority.
 | L | Needs planning or decomposition |
 
 Split multiple logical outcomes into native sub-issues, even when small. Size alone does not create an epic. M and larger work can use stacked PRs for reviewable layers; retain the production-code size guidance in `AGENTS.md`.
-
-## Status
-
-| Status | Meaning | Set by |
-| --- | --- | --- |
-| Inbox, or no Status | New and not triaged yet; triage treats both the same | The membership workflow, when the issue opens |
-| Ready | Triaged: Priority, Size, and exactly one severity label are filled in. Delivery still needs clear scope, acceptance criteria, validation, and satisfied dependencies | Triage, which moves an Inbox issue here; automation, when an issue in Done reopens |
-| In progress | Someone is working on it | Whoever claims the issue, person or agent |
-| In review | A PR that closes it is open | The PR issue status workflow, when the PR opens |
-| Done | Closed | Automation, whenever the issue closes |
-
-An agent sets only In progress, when it claims an issue before coding. It never sets Status when it files an issue, and never sets Inbox, Ready, In review, or Done.
 
 ## Dependencies
 

@@ -94,30 +94,15 @@ test('the delivery owner sends the reviewer its own resolved policy line', () =>
     );
 });
 
-test('the delivery owner never sets In review and reports the state as read', () => {
-  const files = rendered;
+test('the delivery owner assigns the issue when claiming it', () => {
   for (const path of DELIVERY) {
-    const content = files.get(path);
-    assert.ok(
-      lineWith(content, /^Never:/, 'In review or Done'),
-      `${path} must forbid setting In review or Done`,
+    const claim = section(rendered.get(path), 'Claim');
+    assert.match(claim, /authenticated account/);
+    assert.match(claim, /assignees/);
+    assert.doesNotMatch(
+      rendered.get(path),
+      /projectsV2|project status|Project:/,
     );
-    assert.ok(
-      lineWith(
-        section(content, 'Claim'),
-        'In progress is the only project status you ever set',
-      ),
-      `${path} claim step must limit the agent to In progress`,
-    );
-    assert.ok(
-      lineWith(section(content, 'PR'), "Leave the issue's status alone"),
-      `${path} PR step must leave In review to automation`,
-    );
-    assert.ok(
-      lineWith(content, /^Return /, 'project state as read'),
-      `${path} handoff must report the project state as read`,
-    );
-    assert.doesNotMatch(content, /Move the issue to In review/i, path);
   }
 });
 
@@ -638,7 +623,7 @@ test('review publication runs only from a manual PR review', () => {
   ]) {
     const content = files.get(path);
     assert.ok(
-      lineWith(content, /^Never:/, 'touch issues, projects, or PRs'),
+      lineWith(content, /^Never:/, 'touch issues or PRs'),
       `${path} must keep the reviewer read-only`,
     );
     assert.ok(

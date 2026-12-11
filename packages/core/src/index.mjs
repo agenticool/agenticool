@@ -8,7 +8,6 @@ export {
   ghRestPages,
   graphqlBudget,
   parseResponse,
-  PROJECT_TOKEN,
   redact,
 } from './github.mjs';
 export { CliError, CliHelp, cliError, defineCli, parseCli } from './cli.mjs';
@@ -19,7 +18,6 @@ export {
   originRepository,
   placeholders,
   POLICY_PATH,
-  project,
   repository,
   schema,
   validatePolicy,

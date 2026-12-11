@@ -14,7 +14,7 @@ List the commands and manual checks you ran. Include the result of each one.
 
 ## Review checklist
 
-- [ ] The linked leaf issue was `Ready` and passed the separate scope, acceptance, validation, dependency, and parent checks before claiming.
+- [ ] The linked leaf issue passed the scope, acceptance, validation, dependency, and parent checks before claiming.
 - [ ] The issue metadata follows [{{docs.triage}}](../{{docs.triage}}).
 - [ ] The change satisfies its acceptance criteria. Containers are referenced, never closed by this PR.
 - [ ] Tests cover changed behavior, or this pull request explains why no test applies.

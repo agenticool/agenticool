@@ -698,7 +698,15 @@ export function parse(text) {
       line: slice.line,
     })),
   ];
-  const items = ordered.map((item, index) => ({ number: index + 1, ...item }));
+  const items = ordered.map((item, index) => ({
+    number: index + 1,
+    ...item,
+    labels: [
+      ...item.labels,
+      `priority: ${item.priority}`,
+      `size: ${item.size}`,
+    ],
+  }));
 
   /** @type {Claim[]} */
   const claims = [];

@@ -33,3 +33,5 @@ Writes go to a temporary file and are renamed into place, so a crash never leave
 ##### 6.2 Read path
 
 Reads validate every note against the §4.1 (@@issue:P0.2@@) schema and skip notes that fail, reporting them.
+
+Priority: P2. Size: L. severity: none.

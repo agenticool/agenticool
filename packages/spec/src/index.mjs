@@ -14,12 +14,7 @@ export {
   readIssueForm,
   render,
 } from './render.mjs';
-export {
-  fileSpec,
-  independenceRecord,
-  PROJECT_POLL,
-  PROJECT_WAIT,
-} from './file.mjs';
+export { fileSpec, independenceRecord } from './file.mjs';
 export { main } from './main.mjs';
 export { CREATE_GAP, restClient, RETRIES, WRITE_GAP } from './rest.mjs';
 export {

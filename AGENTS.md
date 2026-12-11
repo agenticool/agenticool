@@ -2,11 +2,11 @@
 
 These instructions apply to every coding agent, including Claude and Codex.
 
-agenticool is an npm workspaces monorepo of standalone `@agenticool/*` packages under `packages/<name>/`: shared workflow tooling for GitHub repositories that use Claude Code and Codex agents. This repository consumes its own packages: `.agents/policy.json` binds it, and the agent files, board files, and the shared sections below come from `npx agenticool-agents generate` and `npx agenticool-agents sync`, which resolve to the local workspaces.
+agenticool is an npm workspaces monorepo of standalone `@agenticool/*` packages under `packages/<name>/`: shared workflow tooling for GitHub repositories that use Claude Code and Codex agents. This repository consumes its own packages: `.agents/policy.json` binds it, and the agent files, issue templates, and the shared sections below come from `npx agenticool-agents generate` and `npx agenticool-agents sync`, which resolve to the local workspaces.
 
-Run `npm run check` before pushing. It runs the Prettier check, ESLint, `tsc --checkJs`, every test with the 90% coverage gate, `agenticool-agents check`, and the workflow lint in `scripts/workflow-lint.mjs`. After changing `.agents/policy.json`, the agent sources in `packages/agents`, or the board templates, rerun `generate` and `sync` and commit the output.
+Run `npm run check` before pushing. It runs the Prettier check, ESLint, `tsc --checkJs`, every test with the 90% coverage gate, `agenticool-agents check`, and the workflow lint in `scripts/workflow-lint.mjs`. After changing `.agents/policy.json`, the agent sources in `packages/agents`, or the repository templates, rerun `generate` and `sync` and commit the output.
 
-Each package releases independently through release-please, which reads the Conventional Commit title of each squash-merged pull request, scoped to the package, such as `feat(board): ...`. Never edit package versions or `.release-please-manifest.json`.
+Each package releases independently through release-please, which reads the Conventional Commit title of each squash-merged pull request, scoped to the package, such as `feat(agents): ...`. Never edit package versions or `.release-please-manifest.json`.
 
 <!-- agenticool-agents sync: begin checks -->
 
@@ -20,11 +20,11 @@ While editing, run only the focused tests for what you touched. Before the first
 
 ## Autonomous delivery
 
-- Authority: a delivery request authorizes issue claims, project moves, commits, pushes, ready-for-review PRs, stack links, and retargeting the base of the delivery owner's own stacked PRs after a merge, as the sync in [stack operations](.agents/skills/ac-stack/SKILL.md) does. Filing authorizes issue publication. A manual review of a pull request authorizes one posted review on that PR and nothing else: no edits, no approval, and a change request only for a `REQUEST CHANGES` verdict from a GitHub account other than the PR author. Automatic pre-PR reviews and branch reviews write nothing to GitHub. Merges, deployments, destructive operations, and changes to GitHub repository settings, CI secrets, or agent tool settings require explicit user authorization.
+- Authority: a delivery request authorizes issue claims, commits, pushes, ready-for-review PRs, stack links, and retargeting the base of the delivery owner's own stacked PRs after a merge, as the sync in [stack operations](.agents/skills/ac-stack/SKILL.md) does. Filing authorizes issue publication. A manual review of a pull request authorizes one posted review on that PR and nothing else: no edits, no approval, and a change request only for a `REQUEST CHANGES` verdict from a GitHub account other than the PR author. Automatic pre-PR reviews and branch reviews write nothing to GitHub. Merges, deployments, destructive operations, and changes to GitHub repository settings, CI secrets, or agent tool settings require explicit user authorization.
 - Before creating or using a worktree, read and follow [Agent worktree isolation](.agents/worktree-isolation.md).
-- When a leaf lacks Priority or Size, set Priority to P2 and Size from the scope, as `ISSUE_TRIAGE.md` defines. Missing tracker metadata alone does not block delivery.
+- When a leaf lacks Priority or Size, record Priority P2 and Size from the scope as labels and in the body, as `ISSUE_TRIAGE.md` defines. Missing tracker metadata alone does not block delivery.
 - [Leaf delivery](.agents/skills/ac-implement/references/delivery.md) owns the delivery gate, stacking on unmerged prerequisites, review thresholds, exact-SHA approval, reviewer packets, PRs, and handoff results. A review handoff after the final push sends the review packet that leaf delivery defines, taking the base SHA from `git merge-base <base> HEAD`, and a rework handoff adds the existing PR URL. Reviewers follow [Independent code review](.agents/review.md) and stay read-only. Load those procedures for delivery or review rather than copying them into assignments.
-- Make your own GitHub calls through REST with `gh api`: issues, PRs, comments, labels, assignees, sub-issues (`repos/<repo>/issues/<n>/sub_issues` and `/parent`), issue dependencies (`/dependencies/blocked_by` and `/dependencies/blocking`), and Projects v2 (`users/<owner>/projectsV2/<n>` or `orgs/<owner>/projectsV2/<n>`, with `/fields` and `/items`). `gh issue`, `gh pr`, `gh project`, and `gh api graphql` use GraphQL, whose hourly limit agents share with Actions tokens. Use GraphQL only when REST lacks the operation, such as reading a PR's closing issues, and switch to REST when it is rate-limited. The board workflows and `npx agenticool-board` keep their GraphQL calls, even when you run them.
+- Make your own GitHub calls through REST with `gh api`: issues, PRs, comments, labels, assignees, sub-issues (`repos/<repo>/issues/<n>/sub_issues` and `/parent`), issue dependencies (`/dependencies/blocked_by` and `/dependencies/blocking`). `gh issue`, `gh pr`, and `gh api graphql` use GraphQL, whose hourly limit agents share with Actions tokens. Use GraphQL only when REST lacks the operation, such as reading a PR's closing issues, and switch to REST when it is rate-limited.
 
 <!-- agenticool-agents sync: end delivery -->
 
@@ -65,10 +65,10 @@ Version-controlled agents and skills under `.claude/agents/` and `.claude/skills
 
 Issue tracker: GitHub Issues. This marker turns on the GitHub issue flows (`implement #N`, GitHub issue filing), which run through the skills and agents in Repository agent workflows.
 
-Repo `agenticool/agenticool`, trunk `main`, project [Agenticool delivery](https://github.com/orgs/agenticool/projects/1).
+Repo `agenticool/agenticool`, trunk `main`.
 
 - PR titles use Conventional Commits with a component scope, e.g. `fix(<component>): ...`. Body: `Closes #N`, plus `Parent issue or epic: #P` when one exists.
-- Issue states: an agent sets only `In progress`, when it claims the issue before coding, as [leaf delivery](.agents/skills/ac-implement/references/delivery.md#claim) describes. `board-pr-issue-status.yml` moves the closing issue to `In review` when the PR opens. Board automation moves a closed issue to `Done` and a reopened issue in `Done` back to `Ready`. An agent never sets `In review` or `Done`.
+- Claim an issue by assigning it to the authenticated account and posting the claim comment, as [leaf delivery](.agents/skills/ac-implement/references/delivery.md#claim) describes.
 - Every request needs an issue before work starts. Search for an existing one first; if none exists, file it with `ac-create-github-issue` (`$ac-create-github-issue` in Codex), then claim it and do the work.
 - Issue titles follow `ISSUE_TRIAGE.md`. For issue filing, follow `.agents/issue-creation.md`.
 
@@ -90,8 +90,8 @@ For issue work, never type a branch name by hand. Print it with `npx agenticool-
 
 ## GitHub Actions workflow names
 
-- Workflow files are named `<area>-<purpose>.yml` in lowercase kebab-case, and each workflow's `name` starts with the area's prefix and `: `, as in `board-issue-states.yml`, named `Board: reconcile issue states`. `CONFIG.areas` in `scripts/workflow-lint.mjs` maps each area to its prefix; add an area there before you use it.
-- A reusable workflow, one that runs on `workflow_call`, has a file name that starts with `_` and a `name` that ends in ` (reusable)`, as in `_board-issue-states.yml`, named `Board: reconcile issue states (reusable)`. A workflow that runs only on `workflow_call` must follow this rule; no workflow without `workflow_call` starts with `_` or ends its name with ` (reusable)`.
+- Workflow files are named `<area>-<purpose>.yml` in lowercase kebab-case, and each workflow's `name` starts with the area's prefix and `: `, as in `dispatch-containers.yml`, named `Dispatch: reconcile containers`. `CONFIG.areas` in `scripts/workflow-lint.mjs` maps each area to its prefix; add an area there before you use it.
+- A reusable workflow, one that runs on `workflow_call`, has a file name that starts with `_` and a `name` that ends in ` (reusable)`, as in `_dispatch-containers.yml`, named `Dispatch: reconcile containers (reusable)`. A workflow that runs only on `workflow_call` must follow this rule; no workflow without `workflow_call` starts with `_` or ends its name with ` (reusable)`.
 - Job IDs are kebab-case. Every job and every step has a name that says what it does and starts with a capital letter; a job name may start with an expression instead.
 - A workflow that `pull_request`, `push`, or `workflow_call` does not start sets a `run-name` with an expression that names its subject. A `workflow_run` trigger names an existing workflow by its `name`.
 - `npm run workflows:lint` checks these rules, with job timeouts, checkout credentials, the Node version source, and `pull_request_target` safety.

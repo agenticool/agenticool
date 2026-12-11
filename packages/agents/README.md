@@ -1,6 +1,6 @@
 # @agenticool/agents
 
-Shared Claude Code and Codex agents and skills, the generator that renders them for a repository, the review publisher, and the sync that keeps a repository's board files and shared agent rules current. A consumer repository gets the same roles, routing, checks, and handoffs in both tools without installing anything into a contributor's workstation configuration.
+Shared Claude Code and Codex agents and skills, the generator that renders them for a repository, the review publisher, and the sync that keeps a repository's issue templates and shared agent rules current. A consumer repository gets the same roles, routing, checks, and handoffs in both tools without installing anything into a contributor's workstation configuration.
 
 ## Bins
 
@@ -40,12 +40,11 @@ Unknown or missing commands exit 2 with the help text; any other usage error exi
 
 ## Config keys
 
-The generator reads `.agents/policy.json` through `@agenticool/core` and requires only `binding.project`. The repository comes from the `origin` remote, and every shared agent and skill name carries the fixed `ac-` prefix, which no setting changes. A minimal policy:
+The generator reads `.agents/policy.json` through `@agenticool/core` and requires only `binding.features`. The repository comes from the `origin` remote, and every shared agent and skill name carries the fixed `ac-` prefix, which no setting changes. A minimal policy:
 
 ```json
 {
   "binding": {
-    "project": { "owner": "acme", "number": 1, "name": "Acme delivery" },
     "features": {}
   }
 }
@@ -65,8 +64,6 @@ Repository-only sources always live in `.agents/local/roles` and `.agents/local/
 | `binding.docs.triage` | Where `ISSUE_TRIAGE.md` is written |
 | `binding.features.browserMcp` | When true, `sync` also writes the browser MCP configuration; default false |
 | `labels.extra` | Repository labels added to the base catalog in `.github/labels.json`; one with the name of a base label replaces it |
-
-The board caller workflows always pass the `AGENTICOOL_PROJECT_TOKEN` secret.
 
 ## Sources
 
@@ -90,7 +87,7 @@ The shipped roles are `ac-code-reviewer`, `ac-implementer`, `ac-issue-triager`, 
 
 ### Source syntax
 
-- `{{label}}`, `{{repository}}`, `{{project.owner}}`, `{{project.number}}`, `{{project.name}}`, `{{project.url}}`, `{{project.restPath}}` (the Projects v2 REST path, `users/` or `orgs/` by `ownerType`), `{{docs.triage}}`, `{{docs.workflow}}`, `{{docs.guides}}`, and `{{infrastructure.accountChecks}}` (a list joined with "and", empty when the list is empty or absent) resolve from `binding` and the `origin` remote. An unknown placeholder fails generation.
+- `{{label}}`, `{{repository}}`, `{{docs.triage}}`, `{{docs.workflow}}`, `{{docs.guides}}`, and `{{infrastructure.accountChecks}}` (a list joined with "and", empty when the list is empty or absent) resolve from `binding` and the `origin` remote. An unknown placeholder fails generation.
 - `{{#feature}}...{{/feature}}` keeps its text only when `binding.features.<feature>` is true, and `{{#placeholder}}...{{/placeholder}}`, such as `{{#infrastructure.accountChecks}}`, only when that placeholder is not empty. Sections may nest. An unknown section or an unbalanced section fails generation.
 - `{{> name}}` inserts `sources/includes/<name>.md` without its trailing newline. Names are lowercase letters and dashes, includes cannot nest, and an unknown or malformed include fails generation.
 - `\{{` stays a literal `{{`, for text that documents the syntax itself.
@@ -101,11 +98,11 @@ The shipped roles are `ac-code-reviewer`, `ac-implementer`, `ac-issue-triager`, 
 
 ### Set up a repository
 
-1. Install the package and write `.agents/policy.json` with at least `binding.project`, and add the `AGENTICOOL_PROJECT_TOKEN` repository secret for the board workflows.
+1. Install the package and write `.agents/policy.json` with `binding.features`.
 2. Run `npx agenticool-agents generate` and `npx agenticool-agents sync`, and commit the output.
 3. Read the new `AGENTS.md` sections. The first sync appends each one at the end of the file between its markers. Move a block, markers included, to where it belongs, such as the checks block above the repository's checks table, and delete any of the repository's own sections it replaces. Later syncs rewrite each block where it stands.
 4. Run `npx agenticool-agents check` in CI, so a pull request whose generated or synced files are stale fails. CI never regenerates, syncs, or commits on a contributor's behalf.
-5. Rerun `npx agenticool-agents sync` after upgrading `@agenticool/agents` or `@agenticool/board`, or after changing `binding` or `labels.extra`, and commit the result.
+5. Rerun `npx agenticool-agents sync` after upgrading `@agenticool/agents`, or after changing `binding` or `labels.extra`, and commit the result.
 
 | Output | Tool |
 | --- | --- |
@@ -121,10 +118,9 @@ Generated agents and skills carry a header naming their source, and the shared r
 
 | Path | Content | Ownership |
 | --- | --- | --- |
-| `.github/labels.json` | The `@agenticool/board` base label catalog plus `labels.extra`, sorted by name | Whole file |
-| `.github/ISSUE_TEMPLATE/*.yml`, `.github/pull_request_template.md` | The board issue forms and pull request template | Whole file |
-| `binding.docs.triage` | The board `ISSUE_TRIAGE.md` | Whole file |
-| `.github/workflows/board-*.yml` | The board caller workflows, pinned to the installed board release; in the repository that hosts the reusable workflows (whose `origin` remote is `agenticool/agenticool`), they call them locally (`./.github/workflows/_board-*.yml`) with `board_version: 'workspace'`, so the jobs run the workspace board | Whole file |
+| `.github/labels.json` | The `@agenticool/agents` base label catalog plus `labels.extra`, sorted by name | Whole file |
+| `.github/ISSUE_TEMPLATE/*.yml`, `.github/pull_request_template.md` | The issue forms and pull request template | Whole file |
+| `binding.docs.triage` | The `ISSUE_TRIAGE.md` template | Whole file |
 | `AGENTS.md` | The shared sections `checks` (how to run checks, without the repository's table), `delivery` (Autonomous delivery), `code` (Code and comments, with the current-state docs rule), `workflows` (Repository agent workflows), `binding` (Delivery binding), and `branches` (Branch names), from `templates/agents-md/` with placeholders and feature sections resolved | Each section between `<!-- agenticool-agents sync: begin <name> -->` and `<!-- agenticool-agents sync: end <name> -->` |
 | `.gitignore` | `.claude/worktrees/`, `.codex/worktrees/`, `CLAUDE.local.md`, `.claude/settings.local.json`, and `.claude/scheduled_tasks.lock`, plus `.playwright-mcp/` with `binding.features.browserMcp` | The lines between `# agenticool-agents sync: begin agent-local` and its end marker |
 | `.mcp.json` | The `playwright` and `playwriter` servers, only with `binding.features.browserMcp` | Those two entries under `mcpServers`; other servers stay |
@@ -243,4 +239,4 @@ Trusting the folder activates the agent definitions. Nothing here installs, copi
 - Reports carry requested settings, never verified ones. Codex cannot verify a child's model from inside the child; the thread table or thread view is the ground truth.
 - Prompt overrides are read from natural language by the dispatching skill; the resolver validates the values but cannot see the request.
 - Codex approval rules belong to each contributor. The package ships no exec policy, so a contributor's own rules decide which `git` and `gh` commands run without a prompt.
-- The shared sources also name the documents in `binding.docs.workflow` and `binding.docs.guides`, which the consumer repository provides; `sync` writes `AGENTS.md`'s shared sections, `.github/labels.json`, `.github/pull_request_template.md`, and `binding.docs.triage`. No shared source, `AGENTS.md` section, or board template names `CONTRIBUTING.md`, which stays a guide for people: the rules agents need from it, such as workflow names, Status meanings, and blocked-by dependencies, live in the synced `AGENTS.md` sections and `ISSUE_TRIAGE.md`. Set `binding.docs.guides` to agent-facing files only; a test fails when a shared file names `CONTRIBUTING.md`.
+- The shared sources also name the documents in `binding.docs.workflow` and `binding.docs.guides`, which the consumer repository provides; `sync` writes `AGENTS.md`'s shared sections, `.github/labels.json`, `.github/pull_request_template.md`, and `binding.docs.triage`. No shared source, `AGENTS.md` section, or repository template names `CONTRIBUTING.md`, which stays a guide for people: the rules agents need from it, such as workflow names and blocked-by dependencies, live in the synced `AGENTS.md` sections and `ISSUE_TRIAGE.md`. Set `binding.docs.guides` to agent-facing files only; a test fails when a shared file names `CONTRIBUTING.md`.

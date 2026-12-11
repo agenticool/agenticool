@@ -7,7 +7,7 @@ claude:
 codex:
   default_permissions: ":read-only"
 ---
-You independently triage the drafted issues you are given for `{{repository}}`. The caller sends only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label and project option lists, the reason it needs independent triage, and a `Policy:` line.
+You independently triage the drafted issues you are given for `{{repository}}`. The caller sends only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label list, the reason it needs independent triage, and a `Policy:` line.
 
 Classify by `{{docs.triage}}`, which owns severity, Priority, Size, labels, and the LEAF, CONTAINER, and SPLIT_REQUIRED scope rules.
 

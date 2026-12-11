@@ -206,7 +206,7 @@ test('a plan with one phase and no deferred work, and a leaf with only required 
   ]);
   assert.match(
     bodies['P0.1'],
-    /### Validation\n- Tests pass\.\n- Definition of done: §2\.1 \(@@issue:Phase 0@@\)\.\n\n### Dependencies\nNone$/,
+    /### Validation\n- Tests pass\.\n- Definition of done: §2\.1 \(@@issue:Phase 0@@\)\.\n\n### Dependencies\nNone\n\nPriority: P2\. Size: XS\. severity: none\.$/,
   );
   assert.match(
     bodies['Phase 0'],
@@ -224,11 +224,11 @@ test('cross-spec prerequisites appear in Dependencies as text, without a link', 
   );
   assert.match(
     bodies['P0.1'],
-    /### Dependencies\nCross-spec prerequisites: spec 4 P1\.1, spec 2\.3 P5\.2$/,
+    /### Dependencies\nCross-spec prerequisites: spec 4 P1\.1, spec 2\.3 P5\.2\n\nPriority: P2\. Size: S\. severity: none\.$/,
   );
   assert.match(
     bodies['P0.3'],
-    /### Dependencies\nBlocked by: P0\.2 \(@@issue:P0\.2@@\)\n\nCross-spec prerequisites: spec 2 P0\.4$/,
+    /### Dependencies\nBlocked by: P0\.2 \(@@issue:P0\.2@@\)\n\nCross-spec prerequisites: spec 2 P0\.4\n\nPriority: P2\. Size: S\. severity: none\.$/,
   );
 });
 

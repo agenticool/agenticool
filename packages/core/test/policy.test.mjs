@@ -10,8 +10,6 @@ import {
   DEFAULTS,
   loadPolicy,
   originRepository,
-  placeholders,
-  project,
   repository,
   validatePolicy,
   withDefaults,
@@ -43,11 +41,9 @@ const withNewFields = (policy) => ({
   ...policy,
   binding: {
     ...policy.binding,
-    project: { ...policy.binding.project, ownerType: 'user' },
     infrastructure: { accountChecks: ['scripts/app.mjs'] },
     features: {
       ...policy.binding.features,
-      releasePlease: false,
       browserMcp: true,
     },
   },
@@ -63,7 +59,6 @@ test('both consumer policies validate as they are and with the optional fields',
     assert.equal(validatePolicy(full), full, name);
     const sections = [
       'binding',
-      'binding.project',
       'binding.docs',
       'capabilities',
       'roles',
@@ -77,10 +72,9 @@ test('both consumer policies validate as they are and with the optional fields',
   }
 });
 
-test('a policy with only the project and features fills in every default', () => {
+test('a policy with only features fills in every default', () => {
   const policy = validatePolicy({
     binding: {
-      project: { owner: 'acme', number: 1, name: 'Acme delivery' },
       features: {},
     },
   });
@@ -88,12 +82,6 @@ test('a policy with only the project and features fills in every default', () =>
   assert.deepEqual(binding(policy), {
     label: 'widgets',
     repository: 'acme/widgets',
-    project: {
-      owner: 'acme',
-      ownerType: 'user',
-      number: 1,
-      name: 'Acme delivery',
-    },
     docs: {
       triage: 'ISSUE_TRIAGE.md',
       workflow: 'AGENTS.md',
@@ -101,7 +89,6 @@ test('a policy with only the project and features fills in every default', () =>
     },
     features: {
       infrastructure: false,
-      releasePlease: false,
       browserMcp: false,
     },
   });
@@ -120,7 +107,7 @@ test('removed keys fail with what replaced them', () => {
     ],
     [
       { binding: { tokenEnv: 'ACME_TOKEN' } },
-      /binding.tokenEnv is no longer read: the Projects token is always the AGENTICOOL_PROJECT_TOKEN secret/,
+      /binding.tokenEnv is no longer read: projects are managed per repository/,
     ],
     [
       { local: { roles: 'roles' } },
@@ -160,52 +147,34 @@ test('the repository comes from the origin remote of the policy directory', () =
 
 test('loading fills in defaults for the new optional fields', () => {
   const policy = read('widgets');
-  assert.equal(policy.binding.project.ownerType, 'user');
   assert.deepEqual(policy.binding.features, {
     infrastructure: false,
-    releasePlease: false,
     browserMcp: false,
   });
-  const organization = validatePolicy({
-    binding: {
-      project: {
-        owner: 'acme',
-        ownerType: 'organization',
-        number: 3,
-        name: 'Acme',
-      },
-    },
-  });
-  assert.equal(project(organization).ownerType, 'organization');
-  assert.equal(
-    project({ binding: { project: { owner: 'a', number: 1, name: 'b' } } })
-      .ownerType,
-    'user',
-  );
 });
 
 test('callers require only the sections they declare', () => {
-  // A spec user configures no project binding.
+  // A spec user configures only repository facts.
   const minimal = { binding: { label: 'Spec' } };
   assert.equal(
     validatePolicy(minimal, { sections: ['binding.label'] }),
     minimal,
   );
   assert.throws(
-    () => validatePolicy({ binding: {} }, { sections: ['binding.project'] }),
-    /policy.json is missing binding.project/,
+    () => validatePolicy({ binding: {} }, { sections: ['binding.label'] }),
+    /policy.json is missing binding.label/,
   );
   assert.throws(
-    () => validatePolicy({}, { sections: ['binding.project.owner'] }),
-    /policy.json is missing binding.project.owner/,
+    () => validatePolicy({}, { sections: ['binding.docs.triage'] }),
+    /policy.json is missing binding.docs.triage/,
   );
   assert.throws(
     () => validatePolicy({}, { sections: ['bindings'] }),
     /Unknown policy section: bindings/,
   );
   assert.throws(
-    () => validatePolicy({}, { sections: ['binding.projects'] }),
-    /Unknown policy section: binding.projects/,
+    () => validatePolicy({}, { sections: ['binding.unknown'] }),
+    /Unknown policy section: binding.unknown/,
   );
   assert.throws(
     () => loadPolicy(fixture('widgets'), { sections: ['labels'] }),
@@ -231,11 +200,6 @@ test('the schema rejects unknown keys at every level', () => {
       'binding',
       (copy) => (copy.binding.repo = 'x'),
       /binding has unknown key repo/,
-    ],
-    [
-      'project',
-      (copy) => (copy.binding.project.type = 'user'),
-      /binding.project has unknown key type/,
     ],
     [
       'features',
@@ -265,26 +229,6 @@ test('the schema rejects values of the wrong shape', () => {
   const cases = [
     [{ binding: [] }, /binding must be object/],
     [{ binding: { label: '' } }, /binding.label must not be empty/],
-    [
-      { binding: { project: { owner: 'a', name: 'b' } } },
-      /binding.project is missing number/,
-    ],
-    [
-      { binding: { project: { owner: 'a', number: 0, name: 'b' } } },
-      /binding.project.number must be at least 1/,
-    ],
-    [
-      { binding: { project: { owner: 'a', number: 1.5, name: 'b' } } },
-      /binding.project.number must be integer/,
-    ],
-    [
-      {
-        binding: {
-          project: { owner: 'a', ownerType: 'team', number: 1, name: 'b' },
-        },
-      },
-      /binding.project.ownerType must be one of user, organization/,
-    ],
     [
       { binding: { features: { browserMcp: 'yes' } } },
       /browserMcp must be boolean/,
@@ -327,43 +271,9 @@ test('the schema rejects values of the wrong shape', () => {
 test('binding helpers read repository facts and name what is missing', () => {
   const policy = withNewFields(read('widgets'));
   policy.repository = 'octo-user/widgets';
-  assert.deepEqual(project(policy), policy.binding.project);
   assert.equal(binding(policy).label, 'Widgets');
   assert.equal(binding(policy).repository, 'octo-user/widgets');
   assert.throws(() => binding({}), /binding is missing binding/);
-  assert.throws(() => binding({ binding: {} }), /missing project.owner/);
-  assert.throws(() => project({}), /missing project.owner/);
-  assert.throws(
-    () => project({ binding: { project: { owner: 'a', number: 1 } } }),
-    /missing project.name/,
-  );
-  assert.throws(
-    () => project({ binding: { project: { owner: 'a', name: 'b' } } }),
-    /missing project.number/,
-  );
-});
-
-test('the project URL and REST path follow the owner type', () => {
-  const policy = read('gadgets');
-  policy.repository = 'acme/gadgets';
-  const { owner, number } = policy.binding.project;
-  assert.equal(
-    placeholders(policy)['project.url'],
-    `https://github.com/orgs/${owner}/projects/${number}`,
-  );
-  assert.equal(
-    placeholders(policy)['project.restPath'],
-    `orgs/${owner}/projectsV2/${number}`,
-  );
-  policy.binding.project.ownerType = 'user';
-  assert.equal(
-    placeholders(policy)['project.url'],
-    `https://github.com/users/${owner}/projects/${number}`,
-  );
-  assert.equal(
-    placeholders(policy)['project.restPath'],
-    `users/${owner}/projectsV2/${number}`,
-  );
 });
 
 test('loading fills the model, effort, role, and rubric defaults, and a policy overrides them', () => {
@@ -410,4 +320,11 @@ test('loading fills the model, effort, role, and rubric defaults, and a policy o
   // The widgets policy's own capabilities win over the defaults.
   const loaded = loadPolicy(directory);
   assert.deepEqual(loaded.capabilities, read('widgets').capabilities);
+});
+
+test('a removed delivery binding fails with repository ownership guidance', () => {
+  assert.throws(
+    () => validatePolicy({ binding: { project: {} } }),
+    /binding.project is no longer read: projects are managed per repository/,
+  );
 });

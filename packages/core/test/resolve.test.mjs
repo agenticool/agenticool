@@ -19,7 +19,6 @@ const other = {
   repository: 'example/other',
   binding: {
     label: 'Other',
-    project: { owner: 'example', number: 7, name: 'Other delivery' },
     docs: { triage: 'TRIAGE.md', workflow: 'AGENTS.md', guides: ['AGENTS.md'] },
     features: { infrastructure: false },
   },
@@ -29,11 +28,6 @@ test('the binding resolves every placeholder', () => {
   assert.deepEqual(placeholders(other), {
     label: 'Other',
     repository: 'example/other',
-    'project.owner': 'example',
-    'project.number': '7',
-    'project.name': 'Other delivery',
-    'project.url': 'https://github.com/users/example/projects/7',
-    'project.restPath': 'users/example/projectsV2/7',
     'docs.triage': 'TRIAGE.md',
     'docs.workflow': 'AGENTS.md',
     'docs.guides': '`AGENTS.md`',
@@ -72,14 +66,6 @@ test('the binding resolves every placeholder', () => {
   assert.throws(
     () => binding({ ...policy, binding: undefined }),
     /missing binding/,
-  );
-  assert.throws(
-    () =>
-      binding({
-        ...policy,
-        binding: { ...policy.binding, project: { owner: 'x', name: 'y' } },
-      }),
-    /missing project.number/,
   );
 });
 

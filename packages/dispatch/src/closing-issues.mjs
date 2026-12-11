@@ -1,5 +1,4 @@
-// Closing-issue parsing for pull request bodies. The board owns the same
-// rules; the queue keeps its own copy so it does not depend on the board.
+// Closing-issue parsing for pull request bodies.
 
 /**
  * Body text that can carry a real reference: no comments, code, or the

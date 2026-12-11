@@ -51,7 +51,7 @@ test("this repository's workflows pass every rule", () => {
   assert.deepEqual(run(ROOT), { code: 0, stdout: '', stderr: '' });
 });
 
-test('only board and container reusable workflows run on workflow_call', () => {
+test('only container reusable workflows run on workflow_call', () => {
   const called = readdirSync(join(ROOT, W)).filter(
     (file) =>
       'workflow_call' in
@@ -59,7 +59,7 @@ test('only board and container reusable workflows run on workflow_call', () => {
   );
   assert.ok(called.length > 0);
   for (const file of called)
-    assert.match(file, /^_(?:board-|dispatch-containers\.yml$)/, file);
+    assert.match(file, /^_dispatch-containers\.yml$/, file);
 });
 
 test('each violation prints its file, job, and rule, and the exit code is 1', () => {

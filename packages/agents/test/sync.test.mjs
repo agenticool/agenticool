@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { renderTemplate, TEMPLATES } from '@agenticool/board';
+import { renderTemplate, TEMPLATES } from '../src/templates.mjs';
 import {
   AGENT_LOCAL_FILES,
   AGENTS_SECTIONS,
@@ -53,10 +53,6 @@ const SYNCED = [
   '.github/ISSUE_TEMPLATE/task.yml',
   '.github/labels.json',
   '.github/pull_request_template.md',
-  '.github/workflows/board-issue-states.yml',
-  '.github/workflows/board-pr-issue-status.yml',
-  '.github/workflows/board-pr-metadata.yml',
-  '.github/workflows/board-project-membership.yml',
   '.github/workflows/dispatch-containers.yml',
   '.gitignore',
   'AGENTS.md',
@@ -96,7 +92,7 @@ function capture(args, base) {
   }
 }
 
-test('a first sync writes the board templates, the AGENTS.md sections, and the .gitignore block', () => {
+test('a first sync writes the repository templates, the AGENTS.md sections, and the .gitignore block', () => {
   const value = bound(other);
   value.labels = {
     extra: [
@@ -111,15 +107,6 @@ test('a first sync writes the board templates, the AGENTS.md sections, and the .
       read(base, `.github/ISSUE_TEMPLATE/${name}.yml`),
       renderTemplate(`ISSUE_TEMPLATE/${name}.yml`, value),
     );
-  for (const name of ['board-pr-issue-status.yml', 'board-pr-metadata.yml'])
-    assert.equal(
-      read(base, `.github/workflows/${name}`),
-      renderTemplate(`workflows/${name}`, value),
-    );
-  assert.match(
-    read(base, '.github/workflows/board-pr-metadata.yml'),
-    /project_token: \$\{\{ secrets\.AGENTICOOL_PROJECT_TOKEN \}\}/,
-  );
   assert.equal(
     read(base, '.github/pull_request_template.md'),
     renderTemplate('pull_request_template.md', value),
@@ -163,10 +150,7 @@ test('a first sync writes the board templates, the AGENTS.md sections, and the .
   ])
     section(agents, heading);
   assert.match(agents, /`\/ac-implement` \| `\$ac-implement` \|/);
-  assert.match(
-    agents,
-    /^Repo `example\/other`, trunk `main`, project \[Other delivery\]\(https:\/\/github\.com\/users\/example\/projects\/7\)\.$/m,
-  );
+  assert.match(agents, /^Repo `example\/other`, trunk `main`\.$/m);
   assert.match(agents, /as `TRIAGE\.md` defines/);
   assert.match(agents, /`npx agenticool-dispatch branch-name <issue>`/);
   // The infrastructure feature section follows the binding.
@@ -180,59 +164,6 @@ test('a first sync writes the board templates, the AGENTS.md sections, and the .
 
   assert.equal(read(base, '.gitignore'), `${gitignoreBlock}\n`);
   assert.deepEqual(syncCheck(base), []);
-});
-
-test('the repository that hosts the reusable workflows calls them locally', () => {
-  const value = { ...bound(other), repository: 'agenticool/agenticool' };
-  const base = consumer(value);
-  sync(base);
-  for (const name of [
-    'board-issue-states.yml',
-    'board-pr-issue-status.yml',
-    'board-pr-metadata.yml',
-    'board-project-membership.yml',
-  ]) {
-    const text = read(base, `.github/workflows/${name}`);
-    const calls = [...text.matchAll(/^\s*uses: (.+)$/gm)].map(
-      ([, uses]) => uses,
-    );
-    assert.ok(calls.length > 0, name);
-    for (const uses of calls)
-      assert.match(
-        uses,
-        /^\.\/\.github\/workflows\/_board-[a-z-]+\.yml$/,
-        name,
-      );
-    // Each call runs the workspace board rather than a published release.
-    const versions = [...text.matchAll(/^\s*board_version: (.+)$/gm)].map(
-      ([, version]) => version,
-    );
-    assert.deepEqual(
-      versions,
-      calls.map(() => "'workspace'"),
-      name,
-    );
-    assert.equal(
-      text
-        .replaceAll(/uses: \.\/(\S+)/g, 'uses: agenticool/agenticool/$1@X')
-        .replaceAll("board_version: 'workspace'", 'board_version: X'),
-      renderTemplate(`workflows/${name}`, value)
-        .replaceAll(/@board-v\S+/g, '@X')
-        .replaceAll(/board_version: '[^']+'/g, 'board_version: X'),
-    );
-  }
-  assert.deepEqual(syncCheck(base), []);
-  // Any other repository keeps the release pin.
-  const pinned = consumer(bound(other));
-  sync(pinned);
-  assert.match(
-    read(pinned, '.github/workflows/board-pr-metadata.yml'),
-    /uses: agenticool\/agenticool\/\.github\/workflows\/_board-pr-metadata\.yml@board-v/,
-  );
-  assert.doesNotMatch(
-    read(pinned, '.github/workflows/board-pr-metadata.yml'),
-    /workspace/,
-  );
 });
 
 test('with features.browserMcp, the .gitignore block also ignores .playwright-mcp/', () => {
@@ -267,7 +198,7 @@ test('check reports every missing, edited, or outdated synced file', () => {
   const base = consumer({ ...value, repository });
   assert.deepEqual(syncCheck(base), [...SYNCED, 'ISSUE_TRIAGE.md'].sort());
   sync(base);
-  rmSync(join(base, '.github/workflows/board-pr-metadata.yml'));
+  rmSync(join(base, '.github/workflows/dispatch-containers.yml'));
   writeFileSync(
     join(base, 'AGENTS.md'),
     read(base, 'AGENTS.md').replace('## Branch names', '## Branches'),
@@ -286,7 +217,7 @@ test('check reports every missing, edited, or outdated synced file', () => {
   );
   const stale = [
     '.github/labels.json',
-    '.github/workflows/board-pr-metadata.yml',
+    '.github/workflows/dispatch-containers.yml',
     '.gitignore',
     'AGENTS.md',
   ];
@@ -576,7 +507,7 @@ test('the sync command prints every synced path', () => {
 
 // CONTRIBUTING.md is a guide for people; agents load only the files below and
 // what `binding.docs.guides` names.
-test('no shared source, AGENTS.md section, board template, or generated file names CONTRIBUTING.md', () => {
+test('no shared source, AGENTS.md section, repository template, or generated file names CONTRIBUTING.md', () => {
   const roots = [
     SOURCES,
     fileURLToPath(new URL('../templates/agents-md/', import.meta.url)),
@@ -595,19 +526,16 @@ test('no shared source, AGENTS.md section, board template, or generated file nam
     assert.doesNotMatch(content, /CONTRIBUTING/, path);
 });
 
-test('the synced files carry the Status and dependency rules, and no workflow naming rules', () => {
+test('the synced files carry classification and dependency rules, and no workflow naming rules', () => {
   const base = synced();
   assert.doesNotMatch(
     read(base, 'AGENTS.md'),
     /workflow names|<area>-<purpose>/,
   );
   const triage = read(base, 'ISSUE_TRIAGE.md');
-  const status = section(triage, 'Status');
-  for (const name of ['Inbox', 'Ready', 'In progress', 'In review', 'Done'])
-    assert.match(status, new RegExp(`^\\| ${name}\\b`, 'm'), name);
-  assert.match(status, /Automation, whenever the issue closes/);
-  assert.match(status, /when an issue in Done reopens/);
-  assert.match(status, /An agent sets only In progress/);
+  assert.doesNotMatch(triage, /## Status/);
+  assert.match(triage, /priority: P#/);
+  assert.match(triage, /size: XS\|S\|M\|L/);
   const dependencies = section(triage, 'Dependencies');
   assert.match(dependencies, /blocked-by relationship on the issue that waits/);
   assert.ok(

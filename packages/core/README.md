@@ -20,8 +20,7 @@ Every function that runs `gh` takes an optional `run` with the signature of `exe
 | `graphqlBudget(run)` | Reads the GraphQL budget from the REST `rate_limit` endpoint without spending it: `{ limit, remaining, used, reset }`. |
 | `GitHubError` | The error every failed call throws, with `kind` (`rate-limit`, `access`, `not-found`, `other`) and `httpStatus` when GitHub sent one. |
 | `failureMessage(error)` | The only text an entry point prints for a failure. Hides raw subprocess errors and redacts tokens. |
-| `redact(text, env?)` | Replaces the values of `GH_TOKEN`, `GITHUB_TOKEN`, and `AGENTICOOL_PROJECT_TOKEN` (from `env`, default `process.env`), and any text shaped like a GitHub token, with `***`. |
-| `PROJECT_TOKEN` | `AGENTICOOL_PROJECT_TOKEN`, the secret and environment variable that hold the Projects token |
+| `redact(text, env?)` | Replaces the values of `GH_TOKEN` and `GITHUB_TOKEN` (from `env`, default `process.env`), and any text shaped like a GitHub token, with `***`. |
 | `ghRequest(api, args, { input, run })` | Runs `gh api --include` and returns the parsed response with `failed`. |
 | `parseResponse(output)` | Splits `gh api --include` output into `status`, lowercased `headers`, parsed `body`, and raw `text`. |
 | `githubError(api, response)` | Builds the `GitHubError` for a response that failed or carried errors. |
@@ -67,7 +66,6 @@ With `{ passthrough: true }`, a wrapper parses its own options and forwards the 
 | `schema`, `POLICY_PATH` | The JSON Schema object and the policy file path |
 | `repository(policy)` | `owner/name` of the repository, read once from the `origin` remote of the directory the policy was loaded from; a caller that already knows it sets `policy.repository` |
 | `originRepository(base?)` | `owner/name` of the GitHub repository that `base`'s `origin` remote points at |
-| `project(policy)` | `{ owner, ownerType, number, name }` of the delivery project; `ownerType` defaults to `user` |
 | `binding(policy)` | The binding the agent sources need, with `label` (default: the repository name) and `repository` filled in, or an error naming the first missing key |
 | `placeholders(policy)` | The `{{placeholder}}` values a source may use |
 | `DEFAULTS`, `withDefaults(policy)` | The model, effort, role, and rubric defaults in `src/defaults.json`, and the merge `loadPolicy` applies: capabilities and roles by name, supported models by tool, and the rubric as a whole |
@@ -79,18 +77,16 @@ The schema is also exported as `@agenticool/core/policy.schema.json`, so a polic
 
 ### Sections
 
-The schema rejects unknown keys and wrong types everywhere, but requires no section by itself. Each caller passes the dotted paths it reads, such as `sections: ['binding.project']`, and loading fails when one is missing. A repository configures only what its installed packages read. A path the schema does not define fails as an unknown section.
+The schema rejects unknown keys and wrong types everywhere, but requires no section by itself. Each caller passes the dotted paths it reads, such as `sections: ['binding.features']`, and loading fails when one is missing. A repository configures only what its installed packages read. A path the schema does not define fails as an unknown section.
 
 ## Config keys
 
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `binding.label` | string, optional | Display name of the repository; defaults to the repository name |
-| `binding.project` | `{ owner, ownerType, number, name }` | Delivery project; `ownerType` is `user` (default) or `organization` |
-| `binding.docs` | `{ triage, workflow, guides[] }`, optional | Board documents the agent sources name; default `ISSUE_TRIAGE.md`, `AGENTS.md`, and `["AGENTS.md"]` |
+| `binding.docs` | `{ triage, workflow, guides[] }`, optional | Repository documents the agent sources name; default `ISSUE_TRIAGE.md`, `AGENTS.md`, and `["AGENTS.md"]` |
 | `binding.infrastructure.accountChecks` | string[], optional | Files holding the cloud account checks the security reviewer inspects; read only with the infrastructure feature |
 | `binding.features.infrastructure` | boolean, default `false` | Infrastructure sections in the agent sources |
-| `binding.features.releasePlease` | boolean, default `false` | Release pull requests get package labels |
 | `binding.features.browserMcp` | boolean, default `false` | Sync writes project MCP configuration for browser tools |
 | `capabilities.<name>` | `{ summary?, claude: { model, effort }, codex: { model, effort } }`, optional | Model and effort per tool, merged over the shipped defaults |
 | `roles.<role>` | capability name, optional | The capability a role uses, merged over the shipped defaults |
@@ -98,4 +94,4 @@ The schema rejects unknown keys and wrong types everywhere, but requires no sect
 | `implementationEffort` | `{ default, automaticMaximum, maximumTransitions, rules, assessmentOrder?, blockers?, nonTriggers? }`, optional | The effort rubric, replacing the shipped default; each rule lists the criteria it `requires` |
 | `labels.extra` | `[{ name, color, description }]` | Repository-only labels merged over the base catalog |
 
-`$schema` and `description` are allowed at the top level. The repository comes from the `origin` remote, the Projects token is always `AGENTICOOL_PROJECT_TOKEN`, shared agent and skill names carry the fixed `ac-` prefix, and repository-only sources always live in `.agents/local/roles` and `.agents/local/workflows`, so `binding.namespace`, `binding.repository`, `binding.tokenEnv`, and `local` fail validation with a message that names the replacement.
+`$schema` and `description` are allowed at the top level. The repository comes from the `origin` remote, shared agent and skill names carry the fixed `ac-` prefix, and repository-only sources always live in `.agents/local/roles` and `.agents/local/workflows`, so `binding.namespace`, `binding.repository`, `binding.tokenEnv`, and `local` fail validation with a message that names the replacement.

@@ -100,6 +100,46 @@
       "name": "wontfix",
       "color": "ffffff",
       "description": "This will not be worked on"
+    },
+    {
+      "name": "priority: P0",
+      "color": "cfd3d7",
+      "description": "Issue priority: P0"
+    },
+    {
+      "name": "priority: P1",
+      "color": "cfd3d7",
+      "description": "Issue priority: P1"
+    },
+    {
+      "name": "priority: P2",
+      "color": "cfd3d7",
+      "description": "Issue priority: P2"
+    },
+    {
+      "name": "priority: P3",
+      "color": "cfd3d7",
+      "description": "Issue priority: P3"
+    },
+    {
+      "name": "size: XS",
+      "color": "cfd3d7",
+      "description": "Issue size: XS"
+    },
+    {
+      "name": "size: S",
+      "color": "cfd3d7",
+      "description": "Issue size: S"
+    },
+    {
+      "name": "size: M",
+      "color": "cfd3d7",
+      "description": "Issue size: M"
+    },
+    {
+      "name": "size: L",
+      "color": "cfd3d7",
+      "description": "Issue size: L"
     }
   ]
 }

@@ -3,12 +3,6 @@
   "description": "Repository binding, model, and effort policy for the agent workflows. scripts/agent-policy.mjs reads this file; both the Claude Code and Codex definitions are generated from it, and every placeholder in .agents/roles and .agents/workflows resolves here.",
   "binding": {
     "label": "Gadgets",
-    "project": {
-      "owner": "acme",
-      "ownerType": "organization",
-      "number": 1,
-      "name": "Gadgets delivery"
-    },
     "docs": {
       "triage": "ISSUE_TRIAGE.md",
       "workflow": "WORKFLOW.md",

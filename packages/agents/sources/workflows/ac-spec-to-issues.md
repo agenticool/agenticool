@@ -1,6 +1,6 @@
 ---
 name: ac-spec-to-issues
-description: "File a {{label}} specification's delivery plan as GitHub issues in {{repository}}: one root container for the whole plan, one epic per phase under it, a container per stacked slice pair, and one leaf per slice, linked as native sub-issues with blocked-by dependencies and {{label}} delivery project Priority and Size. Runs `agenticool-spec` to pre-flight the plan offline, records the triager's independence groups, prints the plan, and waits for confirmation; filing is paced and resumable. Use for 'file this spec as issues', 'turn the spec into epics', or 'resume the spec filing'. Does not implement or open PRs."
+description: "File a {{label}} specification's delivery plan as GitHub issues in {{repository}}: one root container for the whole plan, one epic per phase under it, a container per stacked slice pair, and one leaf per slice, linked as native sub-issues with blocked-by dependencies and classification labels. Runs `agenticool-spec` to pre-flight the plan offline, records the triager's independence groups, prints the plan, and waits for confirmation; filing is paced and resumable. Use for 'file this spec as issues', 'turn the spec into epics', or 'resume the spec filing'. Does not implement or open PRs."
 argument-hint: "<path to specification> [dry run] [assignee <login>]"
 capability: issue-creation
 codex:
@@ -10,7 +10,7 @@ codex:
 ---
 # {{label}} specification to issues
 
-Files a specification written to the spec-slicing format as issues in `{{repository}}`, in the project [{{project.name}}]({{project.url}}) (number {{project.number}}, owner `{{project.owner}}`). `npx agenticool-spec` from `@agenticool/spec`, installed in the repository, does every deterministic step: it parses the specification, applies the pre-flight rules, renders every body, and records, confirms, files, and resumes the plan. This skill applies no rule and writes no issue body itself: it runs those commands, asks the triager for independence groups, and relays the output. `AGENTS.md` is already loaded. Repository commands run read-only against the checkout you were started in; never edit it.
+Files a specification written to the spec-slicing format as issues in `{{repository}}`. `npx agenticool-spec` from `@agenticool/spec`, installed in the repository, does every deterministic step: it parses the specification, applies the pre-flight rules, renders every body, and records, confirms, files, and resumes the plan. This skill applies no rule and writes no issue body itself: it runs those commands, asks the triager for independence groups, and relays the output. `AGENTS.md` is already loaded. Repository commands run read-only against the checkout you were started in; never edit it.
 
 The format, the ownership rules, and every pre-flight rule are in `node_modules/@agenticool/spec/spec-slicing.md`; read it when the user asks why a rule failed or how to fix the specification. The commands, the confirmation digest, and the filing stages are described in `node_modules/@agenticool/spec/README.md`. `node_modules/@agenticool/spec/fixtures/conforming-spec.md` and `fixtures/violating-spec.md` show a specification that files cleanly and one that fails pre-flight.
 
@@ -23,7 +23,7 @@ Codex skills cannot set the session model, and nothing dispatched this session, 
 
 ## Authority
 
-The request names the specification path. "Dry run", "plan", or "preview" means pre-flight, triage, and print the plan, then stop with no GitHub writes. "File" or "create" authorizes running `confirm` and `file` after the user confirms the printed plan, and with them every write `file` makes: the issues, their sub-issue links, dependencies, independence records, project Priority and Size, and the triage and container runs. Nothing else: never edit `.github/labels.json`, create or rename labels, change repository or project settings, set project Status, or edit, link, or close any issue that this filing did not create. A missing label, field, option, or permission is a blocker to report, never something to create. Never run `confirm` before the user confirms.
+The request names the specification path. "Dry run", "plan", or "preview" means pre-flight, triage, and print the plan, then stop with no GitHub writes. "File" or "create" authorizes running `confirm` and `file` after the user confirms the printed plan, and with them every write `file` makes: the issues, their sub-issue links, dependencies, independence records, and classification labels. Nothing else: never edit `.github/labels.json`, create or rename labels, change repository settings, or edit, link, or close any issue that this filing did not create. A missing label or permission is a blocker to report, never something to create. Never run `confirm` before the user confirms.
 
 The assignee comes from the request, else from a local instruction file that sets a default assignee for filed issues (such as `CLAUDE.local.md` or `AGENTS.override.md`), else there is none. Metadata comes from the specification. ac-issue-triager runs only to form independence groups.
 
@@ -68,4 +68,4 @@ A request to resume, or to file a specification whose state directory already ho
 
 ## Verify and return
 
-Read back a sample of the filed bodies and every item's labels, parent, blockers, and project Priority, Size, and Status. Return the issue lines `file` or `resume` printed (key, number, title, URL), the plan-wide independence groups, the triager's `Requested settings:` line verbatim when it ran, the patch pass line when it ran, the state directory, and any unfinished item with what is missing (not on the project, no Status, no Priority or Size, a link that failed). Say whether the run is complete or can resume.
+Read back a sample of the filed bodies and every item's labels, parent, blockers, and classification metadata. Return the issue lines `file` or `resume` printed (key, number, title, URL), the plan-wide independence groups, the triager's `Requested settings:` line verbatim when it ran, the patch pass line when it ran, the state directory, and any unfinished item with what is missing (a missing label or a link that failed). Say whether the run is complete or can resume.

@@ -1,6 +1,6 @@
 # GitHub operations
 
-Every call is REST through `gh api`. Pass JSON bodies from a file outside the repository with `--input FILE`, and integers with `-F` (not `-f`). R is the repository the `origin` remote points at and P is `binding.project.number` from `.agents/policy.json`. Projects v2 paths below start with OWNER: `users/<binding.project.owner>` when `binding.project.ownerType` is `user` (the default), and `orgs/<binding.project.owner>` when it is `organization`.
+Every call is REST through `gh api`. Pass JSON bodies from a file outside the repository with `--input FILE`, and integers with `-F` (not `-f`). R is the repository the `origin` remote points at.
 
 ## Pacing and retries
 
@@ -15,7 +15,6 @@ Every call is REST through `gh api`. Pass JSON bodies from a file outside the re
 | Authenticated login       | `gh api user --jq .login`                                                                                                                                 |
 | Labels that exist         | `gh api 'repos/R/labels?per_page=100' --paginate --jq '.[].name'`                                                                                         |
 | Assignee is assignable    | `gh api repos/R/assignees/LOGIN` succeeds (HTTP 204); a 404 means not assignable                                                                          |
-| Project fields            | `gh api OWNER/projectsV2/P/fields --jq '.[] \| select(.name=="Priority" or .name=="Size") \| {id, name, options: [.options[] \| {id, name: .name.raw}]}'` |
 | Latest issue or PR number | `gh api 'repos/R/issues?state=all&sort=created&direction=desc&per_page=1' --jq '.[0].number'`                                                             |
 
 The issues list includes pull requests, which share the number sequence. Discussions share it too and do not appear there, which is one reason a prediction can miss.
@@ -46,13 +45,6 @@ gh api -X PATCH repos/R/issues/N --input /abs/state/patch.json --jq .number
 - List: `gh api 'repos/R/issues/N/dependencies/blocked_by?per_page=100' --paginate --jq '.[].number'`
 - Add: `gh api -X POST repos/R/issues/N/dependencies/blocked_by -F issue_id=BLOCKER_ID`. N is the blocked issue; BLOCKER_ID is the blocker's REST `id`. Do not reverse the direction.
 
-## Project items
-
-- Find: `gh api 'OWNER/projectsV2/P/items?per_page=100' --paginate --jq '.[] | select(.content_type=="Issue") | {item: .id, issue: .content.id}'`, then match `issue` to every recorded issue `id`. One listing covers the whole batch; re-list, never list per issue.
-- Add, only for issues still missing after the batch's single 3-minute wait: `gh api -X POST OWNER/projectsV2/P/items -f type=Issue -F id=ISSUE_ID`.
-- Set Priority and Size: `gh api -X PATCH OWNER/projectsV2/P/items/ITEM --input fields.json`, with `fields.json` as `{"fields": [{"id": PRIORITY_FIELD_ID, "value": "OPTION_ID"}, {"id": SIZE_FIELD_ID, "value": "OPTION_ID"}]}`. Field IDs are the numeric `id` values from the fields read; option IDs are the option `id` strings.
-- Never set Status. The repository automation adds each new issue with Status Inbox, and the `@agenticool/board` triage moves an issue to Ready. Triage treats an item without Status like Inbox.
-
 ## Resume lookup
 
 ```console
@@ -67,4 +59,3 @@ An issue in this list whose title equals an item's title, created at or after `s
 - Body, labels, assignees: `gh api repos/R/issues/N --jq '{title, labels: [.labels[].name], assignees: [.assignees[].login], body}'`
 - Parent: `gh api repos/R/issues/N --jq .parent_issue_url` when present, or the sub-issue list of the parent.
 - Dependencies: the blocked-by list above.
-- Project fields: `gh api 'OWNER/projectsV2/P/items/ITEM?fields=PRIORITY_FIELD_ID,SIZE_FIELD_ID,STATUS_FIELD_ID' --jq '[.fields[] | {name, value: .value.name.raw}]'`

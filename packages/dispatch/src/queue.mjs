@@ -8,7 +8,6 @@ import {
   ghRestPages,
   implementationEffort,
   loadPolicy,
-  project as projectOf,
   repository as repositoryOf,
 } from '@agenticool/core';
 import { closingIssues } from './closing-issues.mjs';
@@ -21,10 +20,6 @@ import { closingIssues } from './closing-issues.mjs';
  */
 
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
-/** @param {any} value */
-const text = (value) =>
-  typeof value === 'string' ? value : (value?.raw ?? '');
-
 // Every invocation refetches GitHub; this REST client keeps no response cache.
 /**
  * @param {import('@agenticool/core').Run} [run]
@@ -141,26 +136,6 @@ export function effortRecord(comments, policy) {
       transitions++;
   }
   return decision ?? implementationEffort(policy);
-}
-
-/**
- * @param {any} item
- * @param {any[]} fields
- * @returns {Record<string, string>}
- */
-function fieldValues(item, fields) {
-  return Object.fromEntries(
-    (item?.fields ?? []).map((/** @type {any} */ field) => {
-      const definition = fields.find((entry) => entry.id === field.id);
-      const option = definition?.options?.find(
-        (/** @type {any} */ entry) => entry.id === field.value,
-      );
-      return [
-        definition?.name ?? field.name,
-        text(option?.name ?? field.value?.name ?? field.value),
-      ];
-    }),
-  );
 }
 
 /**
@@ -480,9 +455,7 @@ export function deliveryQueue(
   { api = restClient(), resume, actor, worktrees = [] } = {},
 ) {
   const repository = repositoryOf(policy);
-  const project = projectOf(policy);
   const repo = `repos/${repository}`;
-  const board = `${project.ownerType === 'organization' ? 'orgs' : 'users'}/${project.owner}/projectsV2/${project.number}`;
   /** @type {Map<number, Node>} */
   const nodes = new Map();
   /** @type {number[]} */
@@ -539,13 +512,6 @@ export function deliveryQueue(
   }
   readIssue(number, true);
   const trunk = api.get(`${repo}/commits/main`);
-  const fields = api.list(`${board}/fields`);
-  const items = api.list(
-    `${board}/items?fields=${fields
-      .filter((field) => ['Status', 'Priority', 'Size'].includes(field.name))
-      .map((field) => field.id)
-      .join(',')}`,
-  );
   const prs = api.list(`${repo}/pulls?state=all`);
   const branches = api
     .list(`${repo}/branches`)
@@ -596,12 +562,15 @@ export function deliveryQueue(
           blocker: `BLOCKED: ${node.error}`,
           effort: implementationEffort(policy),
         };
-      const item = items.find(
-        (entry) =>
-          entry.content?.number === n &&
-          entry.content?.repository_url?.endsWith(`/repos/${repository}`),
+      const labels = (node.issue.labels ?? []).map(
+        (/** @type {any} */ label) => label.name,
       );
-      const metadata = fieldValues(item, fields);
+      const classification = (/** @type {string} */ prefix) =>
+        labels
+          .find((/** @type {string} */ label) =>
+            label.startsWith(`${prefix}: `),
+          )
+          ?.slice(prefix.length + 2);
       const claim = claimRecord(node.comments ?? []);
       const pr = merged(n) ?? open(n);
       const branch =
@@ -616,9 +585,8 @@ export function deliveryQueue(
         branch,
         head: branches.find((entry) => entry.name === branch)?.commit.sha,
         pr: pr?.html_url,
-        projectState: metadata.Status ?? 'unset',
-        size: metadata.Size,
-        priority: metadata.Priority ?? 'P2',
+        size: classification('size'),
+        priority: classification('priority') ?? 'P2',
         claim,
         effort: effortRecord(node.comments ?? [], policy),
         dependencies: node.dependencies.map((dep) => dep.number),
@@ -705,7 +673,7 @@ export function nextLeaf(rows) {
 /** @param {any} row */
 export function ledgerLine(row) {
   const decision = row.effort;
-  return `#${row.issue} | ${row.state} | effort=${decision.effort}; rule=${decision.rule}; evidence=${decision.evidence}; reason=${decision.reason} | branch=${row.branch ?? 'none'}; head=${row.head ?? 'none'}; PR=${row.pr ?? 'none'}; project=${row.projectState ?? 'unset'}; size=${row.size ?? 'infer'} | claim=${row.claim?.url ?? 'none'} | dispatch=${JSON.stringify({ base: row.base, dependencies: row.dependencies, prerequisites: row.prerequisites, groups: row.groups, ownership: row.ownership, parallelWith: row.parallelWith })}${row.blocker ? ` | ${row.blocker}` : ''}`;
+  return `#${row.issue} | ${row.state} | effort=${decision.effort}; rule=${decision.rule}; evidence=${decision.evidence}; reason=${decision.reason} | branch=${row.branch ?? 'none'}; head=${row.head ?? 'none'}; PR=${row.pr ?? 'none'}; size=${row.size ?? 'infer'} | claim=${row.claim?.url ?? 'none'} | dispatch=${JSON.stringify({ base: row.base, dependencies: row.dependencies, prerequisites: row.prerequisites, groups: row.groups, ownership: row.ownership, parallelWith: row.parallelWith })}${row.blocker ? ` | ${row.blocker}` : ''}`;
 }
 
 const CLI = defineCli(
@@ -741,7 +709,7 @@ export function runQueue(argv, { api, base, worktrees = gitWorktrees } = {}) {
   const resume = /** @type {string | undefined} */ (options.resume);
   if (resume && !/^[1-9]\d*$/.test(resume))
     throw cliError(CLI, '--resume needs a positive issue number');
-  const policy = loadPolicy(base, { sections: ['binding.project'] });
+  const policy = loadPolicy(base);
   const result = deliveryQueue(policy, Number(positionals[0]), {
     api,
     resume,

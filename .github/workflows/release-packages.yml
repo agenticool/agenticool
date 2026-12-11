@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: Space-separated package paths to stage on npm again, such as packages/core packages/board
+        description: Space-separated package paths to stage on npm again, such as packages/core packages/agents
         type: string
         default: ''
 

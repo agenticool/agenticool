@@ -8,8 +8,8 @@ export const REPOSITORY = 'agenticool/agenticool';
 
 /** @type {import('./workflow-lint/workflows.mjs').Config} */
 export const CONFIG = {
-  areas: { ci: 'CI', release: 'Release', board: 'Board', dispatch: 'Dispatch' },
-  pullRequestTarget: ['board-pr-issue-status.yml', 'board-pr-metadata.yml'],
+  areas: { ci: 'CI', release: 'Release', dispatch: 'Dispatch' },
+  pullRequestTarget: [],
   // The branch ruleset requires these jobs as status checks.
   requiredChecks: [
     {

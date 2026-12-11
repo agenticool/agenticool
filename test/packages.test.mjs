@@ -21,14 +21,8 @@ test('every package publishes publicly with provenance under @agenticool', () =>
   }
 });
 
-test('the packages are agents, board, core, dispatch, and spec', () => {
-  assert.deepEqual([...names].sort(), [
-    'agents',
-    'board',
-    'core',
-    'dispatch',
-    'spec',
-  ]);
+test('the packages are agents, core, dispatch, and spec', () => {
+  assert.deepEqual([...names].sort(), ['agents', 'core', 'dispatch', 'spec']);
 });
 
 test('release-please releases every package as its own component', () => {
@@ -37,7 +31,9 @@ test('release-please releases every package as its own component', () => {
     names.map((name) => `packages/${name}`).sort(),
   );
   assert.deepEqual(
-    Object.keys(manifest).sort(),
+    Object.keys(manifest)
+      .filter((path) => path !== 'packages/board')
+      .sort(),
     Object.keys(config.packages).sort(),
   );
   for (const name of names) {
