@@ -230,4 +230,5 @@ test('export workflow waits for activation, builds the selected released source,
     job.steps.find((/** @type {any} */ s) => s.run === 'npm run action:build'),
   );
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
+  assert.equal(workflow.concurrency.queue, 'max');
 });
