@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { CliHelp, failureMessage } from '@agenticool/core';
-import { runBranchName, runQueue } from '../src/index.mjs';
+import { runBranchName, runContainers, runQueue } from '../src/index.mjs';
 
 const USAGE = `Usage: agenticool-dispatch <command> [options]
 
 Commands:
   queue <issue> [--next] [--resume <issue>] [--actor <delivery-agent>]
       Print the delivery ledger for an issue tree
+  containers <issue> | --sweep [--repo <owner/repo>]
+      Close completed containers and reopen ancestors with open children
   branch-name <issue> [--layer <n>] [--actor <login>]
       Print the canonical branch name for an issue
 
@@ -19,6 +21,8 @@ try {
     for (const line of lines) console.log(line);
     for (const error of errors) console.error(error);
     if (errors.length) process.exitCode = 1;
+  } else if (command === 'containers') {
+    for (const line of runContainers(argv)) console.log(line);
   } else if (command === 'branch-name') console.log(runBranchName(argv));
   else if (command === '--help' || command === '-h') console.log(USAGE);
   else {

@@ -5,6 +5,7 @@ export {
   run as runBranchName,
   slugify,
 } from './branch-name.mjs';
+export { reconcileContainers, runContainers } from './containers.mjs';
 export { closingIssues } from './closing-issues.mjs';
 export {
   approvalPair,

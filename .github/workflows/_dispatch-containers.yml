@@ -1,0 +1,55 @@
+name: 'Dispatch: reconcile containers (reusable)'
+
+on:
+  workflow_call:
+    inputs:
+      dispatch_version:
+        description: Version of @agenticool/dispatch to install; workspace uses the checkout
+        type: string
+        required: true
+      issue:
+        description: Changed issue number; 0 sweeps open containers
+        type: number
+        default: 0
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  reconcile-containers:
+    name: Reconcile container issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            ${{ inputs.dispatch_version == 'workspace' && 'packages' || '.github' }}
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .tool-versions
+      - name: Install dispatch
+        env:
+          DISPATCH_VERSION: ${{ inputs.dispatch_version }}
+        run: |
+          if [ "$DISPATCH_VERSION" = workspace ]; then
+            npm ci
+            echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          else
+            npm install --prefix "$RUNNER_TEMP/agenticool" --no-save --no-audit --no-fund "@agenticool/dispatch@$DISPATCH_VERSION"
+            echo "$RUNNER_TEMP/agenticool/node_modules/.bin" >> "$GITHUB_PATH"
+          fi
+      - name: Reconcile containers and ancestors
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ inputs.issue }}
+        run: |
+          scope=(--sweep)
+          if [ "$ISSUE_NUMBER" != 0 ]; then scope=("$ISSUE_NUMBER"); fi
+          agenticool-dispatch containers "${scope[@]}" --repo "$REPOSITORY"

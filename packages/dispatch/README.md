@@ -1,6 +1,6 @@
 # @agenticool/dispatch
 
-Read the delivery queue for an issue tree (order, claims, effort, independence groups, stacking) and print canonical branch names. Every GitHub call is a REST `GET` through `gh api`; the queue keeps no cache, so each run reads current issues, pull requests, branches, checks, and project fields.
+Read the delivery queue for an issue tree (order, claims, effort, independence groups, stacking) and print canonical branch names. GitHub calls use REST through `gh api`. The queue uses only `GET` requests and keeps no cache, so each run reads current issues, pull requests, branches, checks, and project fields.
 
 ## Bins
 
@@ -42,6 +42,14 @@ A container's record may name any leaf in its subtree, so a spec plan's root con
 
 Prints `<actor>/<issue>-<slug>`, with `-part-<n>` for layer 2 and up. The slug is the issue title in lowercase, with accents dropped, every run of other characters turned into `-`, "part N" joined into `partN`, and the result cut to 40 characters at a word boundary; it is `issue` when the title has no ASCII letters or digits. `--actor` defaults to `agent`.
 
+### `containers <issue> | --sweep [--repo <owner/repo>]`
+
+Walks the changed issue's native parent chain in one run. A container closes with reason `completed` when every direct sub-issue is closed and reopens when any sub-issue is open. Each update is visible before the command checks the next ancestor. The command reads no policy or project fields and requires only a token with `issues: write`.
+
+`--sweep` checks every open issue and its ancestors, closing finished containers and reopening ancestors with open children. Lists are paginated. `--repo` defaults to the origin remote. The command prints each changed container's URL and state and exits nonzero on an API failure.
+
+`dispatch-containers.yml`, written by `agenticool-agents sync`, runs the reusable `_dispatch-containers.yml` workflow on issue close/reopen events, a daily sweep, or manual dispatch. It uses `GITHUB_TOKEN`. External callers install the latest published Dispatch package independently of the Agents release. All runs share one concurrency group with `queue: max`, which serializes ancestor writes and keeps up to 100 pending runs. A single run handles the whole ancestor chain because events from `GITHUB_TOKEN` do not start further workflow runs.
+
 ## Exports
 
 | Export | What it does |
@@ -54,6 +62,7 @@ Prints `<actor>/<issue>-<slug>`, with `-part-<n>` for layer 2 and up. The slug i
 | `approvalPair(pr)`, `stackReady(pr, checks, statuses, verifiedAncestor)` | The recorded pre-PR approval and whether a prerequisite PR can be stacked on |
 | `ownershipNotes(body)` | `Files:` and `Contracts:` (or `Provides:`) from an issue's implementation notes |
 | `restClient(run?)` | The read-only REST client the queue uses by default |
+| `reconcileContainers({ repository, issue?, sweep?, run? })`, `runContainers(argv, { base?, run? })` | Reconcile containers through REST and run the CLI |
 | `closingIssues(body, repository)` | Issues a pull request body closes with a closing keyword |
 | `branchName({ issue, title, actor?, layer? })`, `slugify(title)`, `isCanonicalBranch(name)` | Branch name rules |
 | `runBranchName(argv, { api?, base? })`, `parseArguments(argv)` | The `branch-name` command |

@@ -42,6 +42,10 @@ export const BROWSER_MCP = {
   playwriter: ['-y', 'playwriter@latest'],
 };
 
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+);
+
 const AGENTS_TEMPLATES = new URL('../templates/agents-md/', import.meta.url);
 
 /**
@@ -208,6 +212,22 @@ export function renderSync(base = process.cwd()) {
         : local.replace(/(board_version: )'[^']*'/g, "$1'workspace'"),
     );
   }
+  const containers = readFileSync(
+    new URL('../templates/workflows/dispatch-containers.yml', import.meta.url),
+    'utf8',
+  )
+    .replaceAll('{{repository}}', repository)
+    .replaceAll('{{version}}', version);
+  const localContainers = containers.replace(hosted, 'uses: ./$1');
+  files.set(
+    '.github/workflows/dispatch-containers.yml',
+    localContainers === containers
+      ? containers
+      : localContainers.replace(
+          /(dispatch_version: )'[^']*'/g,
+          "$1'workspace'",
+        ),
+  );
   files.set('AGENTS.md', agentsMd(policy, base));
   files.set(
     '.gitignore',
