@@ -8,6 +8,7 @@ Shared Claude Code and Codex agents and skills, the generator that renders them 
 
 | Command | What it does |
 | --- | --- |
+| `init` | Creates `AGENTICOOL.md`, tool pointers, a default policy, and generated agents and skills in a new repository; refuses existing instruction files before writing |
 | `generate` | Renders every shared and local source for both tools and the shared rules, writes the output into the repository, removes owned output that no source produces any more, refuses to overwrite an agent or skill at a generated path that it did not generate, and prints every path it owns |
 | `check` | Exits 1 and lists every generated file that is missing, stale, or orphaned, and every synced file that differs from what `sync` writes; writes nothing |
 | `sync` | Writes the repository files listed in [Synced files](#synced-files) and prints every synced path |
@@ -20,6 +21,7 @@ Unknown or missing commands exit 2 with the help text; any other usage error exi
 
 | Export | What it does |
 | --- | --- |
+| `init(base?)` | First-time setup, returning the sorted output paths; preserves an existing policy |
 | `render(base?)` | Every generated file, as a `Map` from repository-relative path to content; `base` defaults to the working directory |
 | `generate(base?)`, `check(base?)` | The `generate` and `check` commands; `generate` returns the sorted paths it wrote, `check` the sorted stale paths |
 | `renderRole(policy, name, source, tool, sourcePath?)` | One role as a Claude Code agent (`.md`) or a Codex agent (`.toml`) |
@@ -35,7 +37,7 @@ Unknown or missing commands exit 2 with the help text; any other usage error exi
 | `sync(base?)`, `syncCheck(base?)` | The `sync` command and its part of `check`; `sync` writes only files whose content differs and returns every synced path, `syncCheck` the synced paths that are missing or differ |
 | `renderSync(base?)` | Every synced file, as a `Map` from repository-relative path to the content `sync` writes, given the files already in the repository |
 | `replaceBlock(text, name, content, comment, path)` | Replaces one marked block in a file's text, or appends it when the file has none; fails on unbalanced markers |
-| `AGENTS_SECTIONS`, `AGENT_LOCAL_FILES`, `BROWSER_MCP` | The shared `AGENTS.md` sections in append order, the `.gitignore` entries, and the browser MCP servers and their `npx` arguments |
+| `AGENTS_SECTIONS`, `AGENT_LOCAL_FILES`, `BROWSER_MCP` | The shared rule sections in reading order, the `.gitignore` entries, and the browser MCP servers and their `npx` arguments |
 | `main(args, base?)` | The command line, returning the exit code |
 
 ## Config keys
@@ -98,9 +100,9 @@ The shipped roles are `ac-code-reviewer`, `ac-implementer`, `ac-issue-triager`, 
 
 ### Set up a repository
 
-1. Install the package and write `.agents/policy.json` with `binding.features`.
-2. Run `npx agenticool-agents generate` and `npx agenticool-agents sync`, and commit the output.
-3. Read the new `AGENTS.md` sections. The first sync appends each one at the end of the file between its markers. Move a block, markers included, to where it belongs, such as the checks block above the repository's checks table, and delete any of the repository's own sections it replaces. Later syncs rewrite each block where it stands.
+1. Install the package in a Git clone whose `origin` points to GitHub.
+2. Run `npx agenticool-agents init` and commit the output. The starter `.agents/policy.json` uses the shipped defaults, with `binding.features` set to `{}`. An existing policy stays unchanged.
+3. Add repository checks and other local rules below the pointer in `AGENTS.md` or `CLAUDE.md`. `AGENTICOOL.md` points to the repository check commands in `binding.docs.workflow`, which defaults to `AGENTS.md`. OpenCode loads `AGENTICOOL.md` directly through `opencode.json` and also reads `AGENTS.md`.
 4. Run `npx agenticool-agents check` in CI, so a pull request whose generated or synced files are stale fails. CI never regenerates, syncs, or commits on a contributor's behalf.
 5. Rerun `npx agenticool-agents sync` after upgrading `@agenticool/agents`, or after changing `binding` or `labels.extra`, and commit the result.
 
@@ -121,12 +123,20 @@ Generated agents and skills carry a header naming their source, and the shared r
 | `.github/labels.json` | The `@agenticool/agents` base label catalog plus `labels.extra`, sorted by name | Whole file |
 | `.github/ISSUE_TEMPLATE/*.yml`, `.github/pull_request_template.md` | The issue forms and pull request template | Whole file |
 | `binding.docs.triage` | The `ISSUE_TRIAGE.md` template | Whole file |
-| `AGENTS.md` | The shared sections `checks` (how to run checks, without the repository's table), `delivery` (Autonomous delivery), `code` (Code and comments, with the current-state docs rule), `workflows` (Repository agent workflows), `binding` (Delivery binding), and `branches` (Branch names), from `templates/agents-md/` with placeholders and feature sections resolved | Each section between `<!-- agenticool-agents sync: begin <name> -->` and `<!-- agenticool-agents sync: end <name> -->` |
+| `AGENTICOOL.md` | Shared checks, delivery, code, workflow routing, issue binding, and branch rules from `templates/agents-md/` | Whole file |
+| `CLAUDE.md`, `AGENTS.md` | `@AGENTICOOL.md` for Claude Code; an instruction to read and follow `AGENTICOOL.md` for Codex and OpenCode | Missing pointers are prepended; existing text stays byte for byte |
+| `opencode.json` | `AGENTICOOL.md` in `instructions` | Only the missing instruction is inserted; existing settings and formatting stay |
 | `.gitignore` | `.claude/worktrees/`, `.codex/worktrees/`, `CLAUDE.local.md`, `.claude/settings.local.json`, and `.claude/scheduled_tasks.lock`, plus `.playwright-mcp/` with `binding.features.browserMcp` | The lines between `# agenticool-agents sync: begin agent-local` and its end marker |
 | `.mcp.json` | The `playwright` and `playwriter` servers, only with `binding.features.browserMcp` | Those two entries under `mcpServers`; other servers stay |
 | `.codex/config.toml` | `[mcp_servers.playwright]` and `[mcp_servers.playwriter]`, only with `binding.features.browserMcp` | The lines between `# agenticool-agents sync: begin browser-mcp` and its end marker |
 
-Lines outside a marked block are the repository's own, and `sync` never changes them. A file without a block gets it appended at the end, and `AGENTS.md` is created with a `# Agent rules` heading when it does not exist. On the first sync of `.codex/config.toml`, existing `[mcp_servers.playwright]` and `[mcp_servers.playwriter]` tables move into the block, so the file never defines them twice. A begin marker without its end marker fails the sync. Without `browserMcp`, `sync` and `check` leave both MCP files alone.
+Lines outside a marked block are the repository's own, and `sync` never changes them. A file without a block gets it appended at the end. Tool pointer files belong to the repository after initialization. `sync` restores a missing pointer without rewriting other text. `opencode.json` must be a JSON object whose optional `instructions` value is an array of strings. On the first sync of `.codex/config.toml`, existing `[mcp_servers.playwright]` and `[mcp_servers.playwriter]` tables move into the block, so the file never defines them twice. A begin marker without its end marker fails the sync. Without `browserMcp`, `sync` and `check` leave both MCP files alone.
+
+### Migration guide
+
+`init` refuses an existing `CLAUDE.md`, `AGENTS.md`, `opencode.json`, or `AGENTICOOL.md` and names the conflicting file. It writes nothing on that refusal.
+
+For an existing installation, keep `.agents/policy.json` and repository-owned instructions. Remove the old agenticool sections from `AGENTS.md`, including their `<!-- agenticool-agents sync: begin <name> -->` and end markers. Run `npx agenticool-agents generate` and `npx agenticool-agents sync`. Sync creates the shared `AGENTICOOL.md` and adds missing pointers to the tool files. Move any handwritten rules from an existing `AGENTICOOL.md` to `AGENTS.md` before syncing because sync owns `AGENTICOOL.md` whole. Run `npx agenticool-agents check` and commit the output.
 
 ### Browser MCP servers
 
@@ -239,4 +249,4 @@ Trusting the folder activates the agent definitions. Nothing here installs, copi
 - Reports carry requested settings, never verified ones. Codex cannot verify a child's model from inside the child; the thread table or thread view is the ground truth.
 - Prompt overrides are read from natural language by the dispatching skill; the resolver validates the values but cannot see the request.
 - Codex approval rules belong to each contributor. The package ships no exec policy, so a contributor's own rules decide which `git` and `gh` commands run without a prompt.
-- The shared sources also name the documents in `binding.docs.workflow` and `binding.docs.guides`, which the consumer repository provides; `sync` writes `AGENTS.md`'s shared sections, `.github/labels.json`, `.github/pull_request_template.md`, and `binding.docs.triage`. No shared source, `AGENTS.md` section, or repository template names `CONTRIBUTING.md`, which stays a guide for people: the rules agents need from it, such as workflow names and blocked-by dependencies, live in the synced `AGENTS.md` sections and `ISSUE_TRIAGE.md`. Set `binding.docs.guides` to agent-facing files only; a test fails when a shared file names `CONTRIBUTING.md`.
+- The shared sources also name the documents in `binding.docs.workflow` and `binding.docs.guides`, which the consumer repository provides; `sync` writes `AGENTICOOL.md`, `.github/labels.json`, `.github/pull_request_template.md`, and `binding.docs.triage`. No shared source, `AGENTICOOL.md` section, or repository template names `CONTRIBUTING.md`, which stays a guide for people: the rules agents need from it, such as workflow names and blocked-by dependencies, live in `AGENTICOOL.md` and `ISSUE_TRIAGE.md`. Set `binding.docs.guides` to agent-facing files only; a test fails when a shared file names `CONTRIBUTING.md`.

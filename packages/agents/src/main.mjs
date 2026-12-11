@@ -12,6 +12,7 @@ import {
 } from '@agenticool/core';
 import { check, generate } from './generate.mjs';
 import { publishReview, ReviewNotPosted } from './review.mjs';
+import { init } from './init.mjs';
 import { sync, syncCheck } from './sync.mjs';
 
 /** @typedef {import('@agenticool/core').OptionDefinition} OptionDefinition */
@@ -34,13 +35,14 @@ const OPTIONS = {
 /** @type {Record<string, string[]>} */
 const COMMAND_OPTIONS = {
   resolve: ['tool', 'role', 'capability', 'model', 'effort'],
+  init: [],
   generate: [],
   check: [],
   sync: [],
   'publish-review': ['pr', 'base', 'head', 'report'],
 };
 const USAGE =
-  'Usage: agenticool-agents <resolve|generate|check|sync|publish-review> [options]';
+  'Usage: agenticool-agents <init|resolve|generate|check|sync|publish-review> [options]';
 
 /** @param {string[]} names */
 const optionsFor = (names) =>
@@ -83,6 +85,10 @@ export function main(args, base = process.cwd()) {
       effort: option('effort'),
     });
     console.log(JSON.stringify(resolved, null, 2));
+    return 0;
+  }
+  if (command === 'init') {
+    for (const path of init(base)) console.log(path);
     return 0;
   }
   if (command === 'generate') {
