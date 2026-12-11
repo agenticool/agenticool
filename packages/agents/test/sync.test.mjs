@@ -313,6 +313,34 @@ test('pointer examples in code do not replace active pointers', () => {
   }
 });
 
+test('multiline code spans do not replace active pointers', () => {
+  for (const [path, pointer] of Object.entries(POINTERS)) {
+    for (const example of [
+      `\`\n${pointer}\n\`\n`,
+      `Example \`\n${pointer}\n\` text.\n`,
+      `Example \`\` with a \`\n${pointer}\n\`\` text.\n`,
+      `Example \`\n${pointer}\n\\\` text.\n`,
+    ]) {
+      const base = consumer(bound(policy), { [path]: example });
+      assert.ok(syncCheck(base).includes(path));
+      sync(base);
+      assert.equal(read(base, path), `${pointer}\n\n${example}`);
+      assert.deepEqual(syncCheck(base), []);
+    }
+    for (const prose of [
+      `Unclosed \`\n${pointer}\n`,
+      `Escaped \\\`\n${pointer}\n\`\n`,
+      `Paragraph \`\n\n${pointer}\n\`\n`,
+      `Example \`code\`\n${pointer}\n`,
+      `Example \`\ncode\n\`\n${pointer}\n`,
+    ]) {
+      const base = consumer(bound(policy), { [path]: prose });
+      sync(base);
+      assert.equal(read(base, path), prose);
+    }
+  }
+});
+
 test('OpenCode pointer insertion handles empty, nested, escaped, and duplicate keys', () => {
   for (const text of [
     '{"instructions": []}',

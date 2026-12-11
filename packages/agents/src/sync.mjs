@@ -185,6 +185,7 @@ export const POINTERS = {
  */
 function markdownPointer(text, pointer) {
   let fence = '';
+  const prose = [];
   for (const line of text.split(/\r?\n/)) {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (fence) {
@@ -195,15 +196,29 @@ function markdownPointer(text, pointer) {
         !marker[2].trim()
       )
         fence = '';
+      prose.push('');
       continue;
     }
     if (marker && (marker[1][0] === '~' || !marker[2].includes('`'))) {
       fence = marker[1];
+      prose.push('');
       continue;
     }
-    // Indented code and fenced examples cannot load a Claude import.
-    if (!/^(?: {4}|\t)/.test(line) && line.trim() === pointer) return text;
+    prose.push(/^(?: {4}|\t)/.test(line) ? '' : line);
   }
+  // Code spans can cross lines within a paragraph, and only equal tick runs close them.
+  const active = prose
+    .join('\n')
+    .split(/\n[ \t]*\n/)
+    .some((paragraph) =>
+      paragraph
+        .replace(/\\.|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (match, ticks) =>
+          ticks ? match.replace(/[^\n]/g, ' ') : match,
+        )
+        .split('\n')
+        .some((line) => line.trim() === pointer),
+    );
+  if (active) return text;
   return `${pointer}\n${text ? `\n${text}` : ''}`;
 }
 
