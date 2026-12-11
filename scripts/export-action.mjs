@@ -61,8 +61,13 @@ export function exportAction({ tag, remote, source = process.cwd() }) {
             'templates',
             'package.json',
           ];
-    for (const file of files)
-      cpSync(join(root, file), join(directory, file), { recursive: true });
+    for (const file of files) {
+      const input =
+        target.action === 'containers' && file === 'README.md'
+          ? join(source, 'docs/containers-action.md')
+          : join(root, file);
+      cpSync(input, join(directory, file), { recursive: true });
+    }
     cpSync(join(source, 'LICENSE'), join(directory, 'LICENSE'));
     git(directory, ['add', '--force', '--', ...files, 'LICENSE']);
     const tree = git(directory, ['write-tree']);

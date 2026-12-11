@@ -76,6 +76,12 @@ test('built release artifacts export into isolated repositories with retryable i
           : `fixture ${file}\n`,
     );
   }
+  mkdirSync(join(source, 'docs'));
+  const containerReadme = readFileSync(
+    new URL('../docs/containers-action.md', import.meta.url),
+    'utf8',
+  );
+  writeFileSync(join(source, 'docs/containers-action.md'), containerReadme);
   for (const name of [
     'build-containers-action.mjs',
     'build-freshness-action.mjs',
@@ -115,6 +121,18 @@ test('built release artifacts export into isolated repositories with retryable i
       'action.yml',
       'dist',
     ]);
+    const exportedReadme = git(remote, 'show', 'v1:README.md');
+    assert.equal(exportedReadme, containerReadme.trim());
+    assert.match(exportedReadme, /uses: agenticool\/containers-action@v1/);
+    assert.match(
+      exportedReadme,
+      /https:\/\/github.com\/agenticool\/agenticool#development/,
+    );
+    assert.match(
+      exportedReadme,
+      /https:\/\/github.com\/agenticool\/agenticool\/blob\/main\/docs\/action-releases.md/,
+    );
+    assert.doesNotMatch(exportedReadme, /\]\((?!https:\/\/)|npm (?:ci|run)/);
     assert.equal(
       exportAction({ tag: 'dispatch-v1.2.3', remote, source }).commit,
       first.commit,
@@ -152,7 +170,10 @@ test('built release artifacts export into isolated repositories with retryable i
     assert.match(git(remote, 'show', 'v0:dist/check.mjs'), /released fixture/);
     assert.match(git(remote, 'show', 'v0:sources/fixture.md'), /fixture/);
     assert.equal(git(remote, 'rev-parse', 'v0.3.0'), fresh.commit);
-    writeFileSync(join(source, 'README.md'), 'different contents');
+    writeFileSync(
+      join(source, 'docs/containers-action.md'),
+      'different contents',
+    );
     assert.throws(
       () => exportAction({ tag: 'dispatch-v1.2.3', remote, source }),
       /Immutable tag/,
@@ -172,7 +193,7 @@ test('built release artifacts export into isolated repositories with retryable i
       () => exportAction({ tag: 'dispatch-v1.3.1', remote, source }),
       /conflicting contents/,
     );
-    git(source, 'add', 'README.md');
+    git(source, 'add', 'docs/containers-action.md');
     git(source, 'commit', '--quiet', '-m', 'later source');
     assert.throws(
       () => exportAction({ tag: 'dispatch-v1.2.3', remote, source }),
