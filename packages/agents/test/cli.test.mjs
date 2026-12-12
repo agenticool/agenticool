@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
@@ -37,7 +37,16 @@ function capture(args, base = FIXTURE) {
   });
   try {
     return {
-      status: main(args, base),
+      status: main(args, base, () => ({
+        models: [
+          {
+            slug: 'gpt-6.1-sol',
+            visibility: 'list',
+            supported_in_api: true,
+            supported_reasoning_levels: [{ effort: 'xhigh' }],
+          },
+        ],
+      })),
       stdout: out.join('\n'),
       stderr: err.join('\n'),
     };
@@ -192,4 +201,44 @@ test('the publish-review command reports every failure as not posted', () => {
       ),
     /Review not posted: the report reviewed/,
   );
+});
+
+test('resolve queries the installed runtime and reports catalog failures', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'agenticool-models-'));
+  const executable = join(bin, 'codex');
+  writeFileSync(
+    executable,
+    `#!${process.execPath}\nconsole.log(JSON.stringify({models:[{slug:'gpt-6.1-sol',visibility:'list',supported_in_api:true,supported_reasoning_levels:[{effort:'high'}]}]}));\n`,
+  );
+  chmodSync(executable, 0o755);
+  const args = [
+    BIN,
+    'resolve',
+    '--tool',
+    'codex',
+    '--role',
+    'ac-code-reviewer',
+  ];
+  const result = spawnSync(process.execPath, args, {
+    cwd: FIXTURE,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: bin },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).spawn.model, 'gpt-6.1-sol');
+  writeFileSync(
+    executable,
+    `#!${process.execPath}\nconsole.log('invalid json');\n`,
+  );
+  const failure = spawnSync(process.execPath, args, {
+    cwd: FIXTURE,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: bin },
+  });
+  assert.equal(failure.status, 1);
+  assert.match(
+    failure.stderr,
+    /Runtime availability and effort information are required/,
+  );
+  assert.equal(failure.stdout, '');
 });

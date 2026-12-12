@@ -7372,7 +7372,7 @@ var require_dist = __commonJS({
 });
 
 // packages/agents/src/freshness-action.mjs
-import { execFileSync as execFileSync4 } from "node:child_process";
+import { execFileSync as execFileSync5 } from "node:child_process";
 import {
   mkdtempSync,
   readdirSync as readdirSync3,
@@ -7805,6 +7805,10 @@ var TOOLS = ["claude", "codex"];
 function supportedEfforts(policy, tool, model) {
   const supported = policy.supported[tool];
   if (supported.models[model]) return supported.models[model];
+  if (tool === "codex") {
+    const family = model.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1];
+    if (family) return supported.models[`latest:${family}`] ?? null;
+  }
   if (supported.modelIdPattern && new RegExp(supported.modelIdPattern).test(model))
     return supported.models[Object.keys(supported.models)[0]];
   return null;
@@ -7848,6 +7852,80 @@ function resolve(policy, { tool, role, capability, model, effort } = {}) {
     fork_turns: "none"
   };
   return { ...resolved, spawn };
+}
+
+// packages/core/src/runtime-models.mjs
+import { execFileSync as execFileSync3 } from "node:child_process";
+function resolveDispatch(policy, request, catalog = codexModels) {
+  const capability = request.capability ?? policy.roles[request.role ?? ""];
+  const configured = request.model ?? policy.capabilities[capability]?.[request.tool ?? ""]?.model;
+  if (request.tool !== "codex") {
+    return {
+      ...resolve(policy, request),
+      limitation: "Claude Code resolves aliases and availability at spawn time; no catalog was supplied. Efforts are validated against policy. No fallback is configured."
+    };
+  }
+  let models;
+  try {
+    models = catalog().models;
+    if (!Array.isArray(models) || models.some(
+      (m) => typeof m.slug !== "string" || !Array.isArray(m.supported_reasoning_levels)
+    ))
+      throw new Error("Invalid model catalog");
+  } catch (error) {
+    throw new Error(
+      `Cannot resolve Codex dispatch: ${/** @type {Error} */
+      error.message}. Runtime availability and effort information are required; no fallback is configured.`,
+      { cause: error }
+    );
+  }
+  const effort = request.effort ?? policy.capabilities[capability]?.codex.effort;
+  const family = configured?.startsWith("latest:") ? configured.slice(7) : null;
+  const available = models.filter(
+    (m) => m.visibility === "list" && m.supported_in_api === true
+  );
+  const candidates = available.filter((m) => {
+    const match = m.slug.match(/^gpt-(\d+(?:\.\d+)*)-([a-z]+)$/);
+    return family ? match?.[2] === family : m.slug === configured;
+  });
+  const eligible = candidates.filter(
+    (m) => m.supported_reasoning_levels.some((level) => level.effort === effort)
+  );
+  eligible.sort(
+    (a, b) => b.slug.localeCompare(a.slug, "en", { numeric: true })
+  );
+  const selected = eligible[0];
+  if (!selected)
+    throw new Error(
+      `No available Codex model for "${configured}" supports effort "${effort}". No other family or lower effort will be substituted; no fallback is configured.`
+    );
+  const runtimePolicy = {
+    ...policy,
+    supported: {
+      ...policy.supported,
+      codex: {
+        models: Object.fromEntries(
+          available.map((m) => [
+            m.slug,
+            m.supported_reasoning_levels.map((level) => level.effort)
+          ])
+        )
+      }
+    }
+  };
+  const resolved = resolve(runtimePolicy, { ...request, model: selected.slug });
+  resolved.source.model = family ? `runtime catalog (${request.model ? "override" : "policy"}: ${configured})` : request.model ? "override" : "policy";
+  return resolved;
+}
+function codexModels() {
+  return JSON.parse(
+    execFileSync3("codex", ["debug", "models"], {
+      encoding: "utf8",
+      timeout: 15e3,
+      maxBuffer: 16 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"]
+    })
+  );
 }
 
 // packages/agents/src/main.mjs
@@ -8196,7 +8274,7 @@ function check2(base = process.cwd()) {
 }
 
 // packages/agents/src/review.mjs
-import { execFileSync as execFileSync3 } from "node:child_process";
+import { execFileSync as execFileSync4 } from "node:child_process";
 var REVIEW_VERDICTS = ["APPROVE", "REQUEST CHANGES", "BLOCKED"];
 var FULL_SHA = /^[0-9a-f]{40}$/;
 var ReviewNotPosted = class extends Error {
@@ -8277,7 +8355,7 @@ var messageOf = (error) => (
   /** @type {Error} */
   error.message
 );
-function publishReview(policy, { pr, base = "", head = "", report }, run = execFileSync3) {
+function publishReview(policy, { pr, base = "", head = "", report }, run = execFileSync4) {
   const repo = repository(policy);
   if (!/^[1-9][0-9]*$/.test(String(pr)))
     throw new ReviewNotPosted("--pr must be a pull request number");
@@ -15813,7 +15891,7 @@ var COMMAND_OPTIONS = {
 };
 var USAGE = "Usage: agenticool-agents <init|resolve|generate|check|sync|publish-review> [options]";
 var optionsFor = (names) => Object.fromEntries(names.map((name) => [name, OPTIONS[name]]));
-function main(args, base = process.cwd()) {
+function main(args, base = process.cwd(), catalog) {
   const [command, ...rest] = args;
   const commandHelp = defineCli(USAGE, OPTIONS);
   if (command === "--help" || command === "-h")
@@ -15838,13 +15916,17 @@ function main(args, base = process.cwd()) {
     if (options.role && options.capability)
       throw cliError(cli, "Use --role or --capability, not both");
     const policy = loadPolicy(base);
-    const resolved = resolve(policy, {
-      tool: option("tool"),
-      role: option("role"),
-      capability: option("capability"),
-      model: option("model"),
-      effort: option("effort")
-    });
+    const resolved = resolveDispatch(
+      policy,
+      {
+        tool: option("tool"),
+        role: option("role"),
+        capability: option("capability"),
+        model: option("model"),
+        effort: option("effort")
+      },
+      catalog
+    );
     console.log(JSON.stringify(resolved, null, 2));
     return 0;
   }
@@ -15930,7 +16012,7 @@ function runFreshness(env = process.env) {
   };
   const git = (args, environment = gitEnv) => {
     try {
-      execFileSync4("git", ["-c", "core.hooksPath=/dev/null", ...args], {
+      execFileSync5("git", ["-c", "core.hooksPath=/dev/null", ...args], {
         cwd: base,
         env: environment,
         stdio: ["ignore", "pipe", "pipe"]

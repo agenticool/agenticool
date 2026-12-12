@@ -1,6 +1,6 @@
 # Generated from @agenticool/agents/sources/roles/ac-security-reviewer.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`.
 # Model and reasoning effort are intentionally absent: the skills pass the
-# repository policy (gpt-6-astra, high) or a prompt override to spawn_agent.
+# repository policy (latest:astra, high) or a prompt override to spawn_agent.
 name = "ac-security-reviewer"
 description = "Read-only security review of a pushed Agenticool branch (secrets, authn/authz, injection, SSRF, sensitive data, OWASP Top 10, IAM, cloud, and CI/OIDC boundaries). ONLY when a person explicitly asks, through the ac-review-security skill; never part of automatic delivery. Returns PASS, REQUEST CHANGES, or BLOCKED."
 default_permissions = ":read-only"

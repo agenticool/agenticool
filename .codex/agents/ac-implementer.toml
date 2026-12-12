@@ -1,6 +1,6 @@
 # Generated from @agenticool/agents/sources/roles/ac-implementer.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`.
 # Model and reasoning effort are intentionally absent: the skills pass the
-# repository policy (gpt-6.1-sol, medium) or a prompt override to spawn_agent.
+# repository policy (latest:sol, medium) or a prompt override to spawn_agent.
 name = "ac-implementer"
 description = "Isolated owner of one Agenticool leaf issue or PR rework, the default delivery owner dispatched by ac-implement, sequentially unless the queue's parallel exception applies. Follows the shared leaf delivery procedure (claim, code, tests, local checks, push, ac-code-reviewer pre-PR gate, stack operations through ac-stack, ready-for-review PR) and returns a compact result. Never spawned by name from a generic request; never delegates to another implementer."
 developer_instructions = '''

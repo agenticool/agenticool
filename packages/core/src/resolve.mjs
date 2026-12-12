@@ -1,6 +1,5 @@
-// `resolve` turns a role (or capability) plus optional prompt overrides into
-// the exact model and effort a dispatcher must pass when it spawns an agent,
-// and refuses unsupported values instead of letting a runtime substitute one.
+// Generation validates policy without querying a runtime or freezing a rolling
+// selector. Dispatch callers use resolveDispatch for concrete spawn settings.
 
 /** @typedef {import('./policy.mjs').Policy} Policy */
 
@@ -15,6 +14,10 @@ export const TOOLS = ['claude', 'codex'];
 function supportedEfforts(policy, tool, model) {
   const supported = policy.supported[tool];
   if (supported.models[model]) return supported.models[model];
+  if (tool === 'codex') {
+    const family = model.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1];
+    if (family) return supported.models[`latest:${family}`] ?? null;
+  }
   if (
     supported.modelIdPattern &&
     new RegExp(supported.modelIdPattern).test(model)

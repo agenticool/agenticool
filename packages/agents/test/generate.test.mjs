@@ -779,3 +779,26 @@ test('generate refuses to overwrite an agent or skill it did not generate', () =
   generate(base);
   assert.doesNotThrow(() => generate(base));
 });
+
+test('rolling policy generates aliases and dispatch-time discovery instructions for both tools', () => {
+  const base = consumer({
+    repository: 'acme/rolling',
+    binding: { features: {} },
+  });
+  const files = render(base);
+  assert.match(
+    String(files.get('.claude/agents/ac-implementer.md')),
+    /^model: opus$/m,
+  );
+  const codex = String(files.get('.codex/agents/ac-implementer.toml'));
+  assert.match(codex, /latest:sol/);
+  assert.doesNotMatch(codex, /^model\s*=/m);
+  for (const path of inBoth('ac-implement/SKILL.md')) {
+    assert.match(String(files.get(path)), /codex debug models/);
+    assert.match(
+      String(files.get(path)),
+      /Pass only the concrete `spawn` values/,
+    );
+    assert.match(String(files.get(path)), /Inline policy stays advisory/);
+  }
+});

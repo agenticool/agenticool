@@ -70,7 +70,8 @@ With `{ passthrough: true }`, a wrapper parses its own options and forwards the 
 | `placeholders(policy)` | The `{{placeholder}}` values a source may use |
 | `DEFAULTS`, `withDefaults(policy)` | The model, effort, role, and rubric defaults in `src/defaults.json`, and the merge `loadPolicy` applies: capabilities and roles by name, supported models by tool, and the rubric as a whole |
 | `TOOLS` | `['claude', 'codex']` |
-| `resolve(policy, { tool, role?, capability?, model?, effort? })` | The model, effort, and spawn parameters for a role or capability, with overrides applied one setting at a time; unsupported values throw |
+| `resolve(policy, { tool, role?, capability?, model?, effort? })` | The model, effort, and spawn parameters for a role or capability, with overrides applied one setting at a time; generation-time configuration validation, retaining rolling selectors. Dispatch callers use `resolveDispatch` |
+| `resolveDispatch(policy, request, catalog?)` | Resolves dispatch against a fresh `codex debug models` catalog (or the embedded caller's reader); selects the newest available version of `latest:<family>` supporting the effort. Claude aliases use policy validation and report the missing availability catalog. No fallback is configured. |
 | `implementationEffort(policy, { decision?, transitions? })` | The implementation effort a recorded decision earns under the rubric |
 
 The schema is also exported as `@agenticool/core/policy.schema.json`, so a policy file can point its `$schema` at `node_modules/@agenticool/core/src/policy.schema.json`.

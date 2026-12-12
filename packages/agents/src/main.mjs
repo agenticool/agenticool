@@ -8,7 +8,7 @@ import {
   parseCli,
   loadPolicy,
   POLICY_PATH,
-  resolve,
+  resolveDispatch,
 } from '@agenticool/core';
 import { check, generate } from './generate.mjs';
 import { publishReview, ReviewNotPosted } from './review.mjs';
@@ -53,8 +53,9 @@ const optionsFor = (names) =>
  * help throws CliHelp, and every other failure throws its own error.
  * @param {string[]} args
  * @param {string} [base] the consumer repository root
+ * @param {() => {models: import('@agenticool/core').Model[]}} [catalog] active embedded runtime catalog
  */
-export function main(args, base = process.cwd()) {
+export function main(args, base = process.cwd(), catalog) {
   const [command, ...rest] = args;
   const commandHelp = defineCli(USAGE, OPTIONS);
   if (command === '--help' || command === '-h')
@@ -77,13 +78,17 @@ export function main(args, base = process.cwd()) {
     if (options.role && options.capability)
       throw cliError(cli, 'Use --role or --capability, not both');
     const policy = loadPolicy(base);
-    const resolved = resolve(policy, {
-      tool: option('tool'),
-      role: option('role'),
-      capability: option('capability'),
-      model: option('model'),
-      effort: option('effort'),
-    });
+    const resolved = resolveDispatch(
+      policy,
+      {
+        tool: option('tool'),
+        role: option('role'),
+        capability: option('capability'),
+        model: option('model'),
+        effort: option('effort'),
+      },
+      catalog,
+    );
     console.log(JSON.stringify(resolved, null, 2));
     return 0;
   }
