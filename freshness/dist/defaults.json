@@ -75,7 +75,7 @@
       }
     },
     "codex": {
-      "description": "Generation-time effort validation for rolling family selectors. Dispatch validates concrete models and efforts against codex debug models.",
+      "description": "Generation-time effort validation for rolling family selectors. Dispatch intersects repository restrictions with the active session list_agent_models catalog.",
       "models": {
         "latest:sol": ["low", "medium", "high", "xhigh", "max", "ultra"],
         "latest:astra": ["low", "medium", "high", "xhigh", "max", "ultra"],

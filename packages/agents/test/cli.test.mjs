@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
@@ -38,12 +38,11 @@ function capture(args, base = FIXTURE) {
   try {
     return {
       status: main(args, base, () => ({
+        source: 'list_agent_models',
         models: [
           {
             slug: 'gpt-6.1-sol',
-            visibility: 'list',
-            supported_in_api: true,
-            supported_reasoning_levels: [{ effort: 'xhigh' }],
+            efforts: ['xhigh'],
           },
         ],
       })),
@@ -203,14 +202,16 @@ test('the publish-review command reports every failure as not posted', () => {
   );
 });
 
-test('resolve queries the installed runtime and reports catalog failures', () => {
-  const bin = mkdtempSync(join(tmpdir(), 'agenticool-models-'));
-  const executable = join(bin, 'codex');
+test('resolve requires active-session evidence and never queries a separate CLI catalog', () => {
+  const base = consumer(policy);
+  const catalog = join(base, 'catalog.json');
   writeFileSync(
-    executable,
-    `#!${process.execPath}\nconsole.log(JSON.stringify({models:[{slug:'gpt-6.1-sol',visibility:'list',supported_in_api:true,supported_reasoning_levels:[{effort:'high'}]}]}));\n`,
+    catalog,
+    JSON.stringify({
+      source: 'list_agent_models',
+      models: [{ slug: 'gpt-6.1-sol', efforts: ['high'] }],
+    }),
   );
-  chmodSync(executable, 0o755);
   const args = [
     BIN,
     'resolve',
@@ -219,26 +220,50 @@ test('resolve queries the installed runtime and reports catalog failures', () =>
     '--role',
     'ac-code-reviewer',
   ];
-  const result = spawnSync(process.execPath, args, {
-    cwd: FIXTURE,
+  const result = spawnSync(process.execPath, [...args, '--catalog', catalog], {
+    cwd: base,
     encoding: 'utf8',
-    env: { ...process.env, PATH: bin },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).spawn.model, 'gpt-6.1-sol');
-  writeFileSync(
-    executable,
-    `#!${process.execPath}\nconsole.log('invalid json');\n`,
+  for (const extra of [[], ['--catalog', join(base, 'missing.json')]]) {
+    const failure = spawnSync(process.execPath, [...args, ...extra], {
+      cwd: base,
+      encoding: 'utf8',
+    });
+    assert.equal(failure.status, 1);
+    assert.match(
+      failure.stderr,
+      /Runtime availability and effort information are required/,
+    );
+    assert.equal(failure.stdout, '');
+  }
+});
+
+test('advisory resolution works without discovery for inline delivery, issue filing, and planning', () => {
+  for (const capability of ['implementation', 'issue-creation']) {
+    const base = consumer({ binding: { features: {} } });
+    const result = spawnSync(
+      process.execPath,
+      [
+        BIN,
+        'resolve',
+        '--tool',
+        'codex',
+        '--capability',
+        capability,
+        '--advisory',
+      ],
+      { cwd: base, encoding: 'utf8', env: { ...process.env, PATH: '' } },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const advisory = JSON.parse(result.stdout);
+    assert.equal(advisory.model, 'latest:sol');
+    assert.equal(advisory.advisory, true);
+    assert.match(advisory.limitation, /session settings apply/);
+  }
+  assert.throws(
+    () => main(['resolve', '--advisory', '--catalog', 'catalog.json']),
+    /Use --advisory or --catalog/,
   );
-  const failure = spawnSync(process.execPath, args, {
-    cwd: FIXTURE,
-    encoding: 'utf8',
-    env: { ...process.env, PATH: bin },
-  });
-  assert.equal(failure.status, 1);
-  assert.match(
-    failure.stderr,
-    /Runtime availability and effort information are required/,
-  );
-  assert.equal(failure.stdout, '');
 });

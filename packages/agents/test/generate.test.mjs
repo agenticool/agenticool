@@ -794,7 +794,7 @@ test('rolling policy generates aliases and dispatch-time discovery instructions 
   assert.match(codex, /latest:sol/);
   assert.doesNotMatch(codex, /^model\s*=/m);
   for (const path of inBoth('ac-implement/SKILL.md')) {
-    assert.match(String(files.get(path)), /codex debug models/);
+    assert.match(String(files.get(path)), /supplied active-session catalog/);
     assert.match(
       String(files.get(path)),
       /Pass only the concrete `spawn` values/,

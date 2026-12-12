@@ -28,16 +28,18 @@ You are the dispatcher in this thread. The implementer is the delivery owner: it
 
 In isolated and queue mode the main thread reads the queue ledger and fixed result fields only: it runs the queue script, spawns, records results, and assesses compact escalation requests against the rubric. Do not read source or diffs, explore the implementation, or read detailed review reports during normal delivery; for a BLOCKED result or a needed decision, read only enough to explain it and ask the person. The implementer reads its own issue and owns the delivery gate.
 
-The explicit `inline` keyword keeps a small leaf or PR rework here through [references/delivery.md](references/delivery.md). It does not make a container inline. Inline work runs at the session settings, which this skill cannot change, and reports `Advisory policy: tool=<tool> capability=implementation model=<model> effort=<effort> (session settings apply)`, resolved with `npx agenticool-agents resolve --tool <tool> --capability implementation`. Say when a requested override cannot change the inline runtime.
+The explicit `inline` keyword keeps a small leaf or PR rework here through [references/delivery.md](references/delivery.md). It does not make a container inline. Inline work runs at the session settings, which this skill cannot change, and reports `Advisory policy: tool=<tool> capability=implementation model=<model> effort=<effort> (session settings apply)`, resolved with `npx agenticool-agents resolve --tool <tool> --capability implementation --advisory`. Say when a requested override cannot change the inline runtime.
 
 ## Settings
 
 `.agents/policy.json` (`implementationEffort`) owns the effort rubric: medium by default, the assessment order, blockers, non-triggers, and the stable rules `H1-boundary`, `H2-coupled-design`, and `H3-demonstrated-limit` with their required criteria. Read it before choosing anything above medium; without a qualifying rule, choose medium. Missing inputs are blockers, never reasons to escalate, and automatic escalation stops at high.
 An explicit `effort <level>` or `implementer effort <level>` overrides the rubric for this task. Explicit medium prevents automatic escalation; if that prevents delivery, return the concrete blocker. Reviewer settings remain independent.
 
+{{> runtime-models}}
+
 Resolve each role separately with `npx agenticool-agents resolve`, as `AGENTS.md` describes, adding `--model` or `--effort` only for a role's explicit override or qualifying automatic high decision. If the runtime resolver fails, report its message verbatim and stop; never substitute values.
 
-Claude aliases follow the installed runtime's family defaults. Codex `latest:<family>` selectors are resolved from `codex debug models` on each dispatch, filtering availability and requested effort. Pass only the concrete `spawn` values, and retain `source.model` verbatim in the policy line. Report any resolver `limitation`; missing catalogs stop dispatch without fallback. Inline policy stays advisory even when a rolling selection is available.
+Claude aliases follow the installed runtime's family defaults. Codex `latest:<family>` selectors select the newest family version in the supplied active-session catalog that meets both runtime capabilities and repository model and effort restrictions. Pass only the concrete `spawn` values, and retain `source.model` verbatim in the policy line. Report any resolver `limitation`; missing catalogs stop dispatch without fallback. Inline policy stays advisory even when a rolling selection is available.
 
 Before ordinary dispatch print `Implementation effort: medium (default)`. Before every dispatch or redispatch above medium print `Implementation effort: medium -> <selected effort>; issue: #N; rule: <full stable rule ID or user override>; evidence: <specific reference and unresolved problem>; reason: <why medium is insufficient>`. This is an announcement, not an approval request, and never changes runtime effort. The implementer confirms its dispatched effort and the same rule/reason in its first progress message.
 

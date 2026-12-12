@@ -27,6 +27,7 @@ export { implementationEffort, resolve, TOOLS } from './resolve.mjs';
 
 /**
  * @typedef {import('./runtime-models.mjs').Model} Model
+ * @typedef {import('./runtime-models.mjs').RuntimeCatalog} RuntimeCatalog
  * @typedef {import('./github.mjs').Run} Run
  * @typedef {import('./github.mjs').Response} Response
  * @typedef {import('./cli.mjs').Cli} Cli

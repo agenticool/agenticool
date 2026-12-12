@@ -7372,7 +7372,7 @@ var require_dist = __commonJS({
 });
 
 // packages/agents/src/freshness-action.mjs
-import { execFileSync as execFileSync5 } from "node:child_process";
+import { execFileSync as execFileSync4 } from "node:child_process";
 import {
   mkdtempSync,
   readdirSync as readdirSync3,
@@ -7804,10 +7804,22 @@ function placeholders(policy) {
 var TOOLS = ["claude", "codex"];
 function supportedEfforts(policy, tool, model) {
   const supported = policy.supported[tool];
+  if (tool === "claude" && /^claude-(opus|sonnet)-4-6(?:-|$)/.test(model)) {
+    const configured = supported.models[model] ?? supported.models[model.split("-")[1]];
+    return configured?.filter(
+      (effort) => effort !== "xhigh"
+    ) ?? null;
+  }
   if (supported.models[model]) return supported.models[model];
   if (tool === "codex") {
     const family = model.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1];
     if (family) return supported.models[`latest:${family}`] ?? null;
+    if (model.startsWith("latest:")) {
+      const efforts = Object.entries(supported.models).filter(
+        ([slug]) => slug.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1] === model.slice(7)
+      ).flatMap(([, efforts2]) => efforts2);
+      return efforts.length ? [...new Set(efforts)] : null;
+    }
   }
   if (supported.modelIdPattern && new RegExp(supported.modelIdPattern).test(model))
     return supported.models[Object.keys(supported.models)[0]];
@@ -7855,23 +7867,26 @@ function resolve(policy, { tool, role, capability, model, effort } = {}) {
 }
 
 // packages/core/src/runtime-models.mjs
-import { execFileSync as execFileSync3 } from "node:child_process";
-function resolveDispatch(policy, request, catalog = codexModels) {
-  const capability = request.capability ?? policy.roles[request.role ?? ""];
-  const configured = request.model ?? policy.capabilities[capability]?.[request.tool ?? ""]?.model;
+function resolveDispatch(policy, request, catalog) {
+  const configured = resolve(policy, request);
   if (request.tool !== "codex") {
     return {
-      ...resolve(policy, request),
-      limitation: "Claude Code resolves aliases and availability at spawn time; no catalog was supplied. Efforts are validated against policy. No fallback is configured."
+      ...configured,
+      limitation: "Claude Code resolves aliases at spawn time. Active availability and effort support cannot be verified here; policy validation rejects known incompatible combinations, but provider aliases and organization effort caps may differ. No fallback is configured."
     };
   }
   let models;
   try {
-    models = catalog().models;
-    if (!Array.isArray(models) || models.some(
-      (m) => typeof m.slug !== "string" || !Array.isArray(m.supported_reasoning_levels)
-    ))
-      throw new Error("Invalid model catalog");
+    if (!catalog)
+      throw new Error(
+        "The active session must supply list_agent_models through --catalog; codex debug models is not proof of active-session availability"
+      );
+    const data = catalog();
+    models = data.models;
+    if (data.source !== "list_agent_models" || !Array.isArray(models) || models.some(
+      (m) => !m || typeof m.slug !== "string" || !m.slug || !Array.isArray(m.efforts) || !m.efforts.length || m.efforts.some((effort) => typeof effort !== "string" || !effort)
+    ) || new Set(models.map((m) => m.slug)).size !== models.length)
+      throw new Error("Invalid active-session model catalog");
   } catch (error) {
     throw new Error(
       `Cannot resolve Codex dispatch: ${/** @type {Error} */
@@ -7879,53 +7894,22 @@ function resolveDispatch(policy, request, catalog = codexModels) {
       { cause: error }
     );
   }
-  const effort = request.effort ?? policy.capabilities[capability]?.codex.effort;
-  const family = configured?.startsWith("latest:") ? configured.slice(7) : null;
-  const available = models.filter(
-    (m) => m.visibility === "list" && m.supported_in_api === true
-  );
-  const candidates = available.filter((m) => {
+  const family = configured.model.startsWith("latest:") ? configured.model.slice(7) : null;
+  const eligible = models.filter((m) => {
     const match = m.slug.match(/^gpt-(\d+(?:\.\d+)*)-([a-z]+)$/);
-    return family ? match?.[2] === family : m.slug === configured;
+    return (family ? match?.[2] === family : m.slug === configured.model) && m.efforts.includes(configured.effort) && supportedEfforts(policy, "codex", m.slug)?.includes(configured.effort);
   });
-  const eligible = candidates.filter(
-    (m) => m.supported_reasoning_levels.some((level) => level.effort === effort)
-  );
   eligible.sort(
     (a, b) => b.slug.localeCompare(a.slug, "en", { numeric: true })
   );
   const selected = eligible[0];
   if (!selected)
     throw new Error(
-      `No available Codex model for "${configured}" supports effort "${effort}". No other family or lower effort will be substituted; no fallback is configured.`
+      `No available Codex model for "${configured.model}" supports effort "${configured.effort}" within repository restrictions. No other family or lower effort will be substituted; no fallback is configured.`
     );
-  const runtimePolicy = {
-    ...policy,
-    supported: {
-      ...policy.supported,
-      codex: {
-        models: Object.fromEntries(
-          available.map((m) => [
-            m.slug,
-            m.supported_reasoning_levels.map((level) => level.effort)
-          ])
-        )
-      }
-    }
-  };
-  const resolved = resolve(runtimePolicy, { ...request, model: selected.slug });
-  resolved.source.model = family ? `runtime catalog (${request.model ? "override" : "policy"}: ${configured})` : request.model ? "override" : "policy";
+  const resolved = resolve(policy, { ...request, model: selected.slug });
+  resolved.source.model = family ? `active session list_agent_models (${request.model ? "override" : "policy"}: ${configured.model})` : configured.source.model;
   return resolved;
-}
-function codexModels() {
-  return JSON.parse(
-    execFileSync3("codex", ["debug", "models"], {
-      encoding: "utf8",
-      timeout: 15e3,
-      maxBuffer: 16 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"]
-    })
-  );
 }
 
 // packages/agents/src/main.mjs
@@ -8274,7 +8258,7 @@ function check2(base = process.cwd()) {
 }
 
 // packages/agents/src/review.mjs
-import { execFileSync as execFileSync4 } from "node:child_process";
+import { execFileSync as execFileSync3 } from "node:child_process";
 var REVIEW_VERDICTS = ["APPROVE", "REQUEST CHANGES", "BLOCKED"];
 var FULL_SHA = /^[0-9a-f]{40}$/;
 var ReviewNotPosted = class extends Error {
@@ -8355,7 +8339,7 @@ var messageOf = (error) => (
   /** @type {Error} */
   error.message
 );
-function publishReview(policy, { pr, base = "", head = "", report }, run = execFileSync4) {
+function publishReview(policy, { pr, base = "", head = "", report }, run = execFileSync3) {
   const repo = repository(policy);
   if (!/^[1-9][0-9]*$/.test(String(pr)))
     throw new ReviewNotPosted("--pr must be a pull request number");
@@ -15873,6 +15857,14 @@ var OPTIONS = {
   capability: { type: "string", description: "Capability to resolve" },
   model: { type: "string", description: "Model override (resolve)" },
   effort: { type: "string", description: "Effort override (resolve)" },
+  catalog: {
+    type: "string",
+    description: "Fresh active-session list_agent_models JSON file (resolve)"
+  },
+  advisory: {
+    type: "boolean",
+    description: "Configuration only; session settings apply (resolve)"
+  },
   pr: { type: "string", description: "Pull request number (publish-review)" },
   base: { type: "string", description: "Reviewed base SHA (publish-review)" },
   head: { type: "string", description: "Reviewed head SHA (publish-review)" },
@@ -15882,7 +15874,15 @@ var OPTIONS = {
   }
 };
 var COMMAND_OPTIONS = {
-  resolve: ["tool", "role", "capability", "model", "effort"],
+  resolve: [
+    "tool",
+    "role",
+    "capability",
+    "model",
+    "effort",
+    "catalog",
+    "advisory"
+  ],
   init: [],
   generate: [],
   check: [],
@@ -15915,8 +15915,11 @@ function main(args, base = process.cwd(), catalog) {
   if (command === "resolve") {
     if (options.role && options.capability)
       throw cliError(cli, "Use --role or --capability, not both");
+    if (options.advisory && options.catalog)
+      throw cliError(cli, "Use --advisory or --catalog, not both");
     const policy = loadPolicy(base);
-    const resolved = resolveDispatch(
+    const catalogPath = option("catalog");
+    const resolved = (options.advisory ? resolve : resolveDispatch)(
       policy,
       {
         tool: option("tool"),
@@ -15925,9 +15928,19 @@ function main(args, base = process.cwd(), catalog) {
         model: option("model"),
         effort: option("effort")
       },
-      catalog
+      catalogPath ? () => JSON.parse(readFileSync5(catalogPath, "utf8")) : catalog
     );
-    console.log(JSON.stringify(resolved, null, 2));
+    console.log(
+      JSON.stringify(
+        options.advisory ? {
+          ...resolved,
+          advisory: true,
+          limitation: "Configuration only; session settings apply. Runtime availability and effort support were not queried."
+        } : resolved,
+        null,
+        2
+      )
+    );
     return 0;
   }
   if (command === "init") {
@@ -16012,7 +16025,7 @@ function runFreshness(env = process.env) {
   };
   const git = (args, environment = gitEnv) => {
     try {
-      execFileSync5("git", ["-c", "core.hooksPath=/dev/null", ...args], {
+      execFileSync4("git", ["-c", "core.hooksPath=/dev/null", ...args], {
         cwd: base,
         env: environment,
         stdio: ["ignore", "pipe", "pipe"]

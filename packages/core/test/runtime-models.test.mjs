@@ -1,115 +1,240 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULTS, resolveDispatch } from '@agenticool/core';
+import {
+  DEFAULTS,
+  resolve,
+  resolveDispatch,
+  withDefaults,
+} from '@agenticool/core';
 
 const request = { tool: 'codex', role: 'ac-implementer' };
 /** @param {string} slug @param {string[]} [efforts] */
-const model = (slug, efforts = ['medium', 'high']) => ({
-  slug,
-  visibility: 'list',
-  supported_in_api: true,
-  supported_reasoning_levels: efforts.map((effort) => ({ effort })),
-});
-const catalog = () => ({
-  models: [
-    model('gpt-6-sol'),
-    model('gpt-6.2-sol'),
-    model('gpt-6.10-sol'),
-    model('gpt-7-astra'),
-  ],
-});
+const model = (slug, efforts = ['medium', 'high']) => ({ slug, efforts });
+/** @param {import('@agenticool/core').Model[]} models */
+const catalog =
+  (
+    models = [
+      model('gpt-6-sol'),
+      model('gpt-6.2-sol'),
+      model('gpt-6.10-sol'),
+      model('gpt-7-astra'),
+    ],
+  ) =>
+  () => ({ source: /** @type {const} */ ('list_agent_models'), models });
 
-test('fresh dispatch selects newest compatible family version and reports its source', () => {
-  const first = resolveDispatch(DEFAULTS, request, catalog);
+test('fresh dispatch selects newest compatible active-session version and reports its source', () => {
+  const first = resolveDispatch(DEFAULTS, request, catalog());
   assert.equal(first.model, 'gpt-6.10-sol');
   assert.equal(first.spawn.model, first.model);
-  assert.equal(first.source.model, 'runtime catalog (policy: latest:sol)');
+  assert.equal(
+    first.source.model,
+    'active session list_agent_models (policy: latest:sol)',
+  );
   assert.equal(first.effort, 'medium');
   assert.equal(
-    resolveDispatch(DEFAULTS, request, () => ({
-      models: [...catalog().models, model('gpt-7-sol')],
-    })).model,
+    resolveDispatch(DEFAULTS, request, catalog([model('gpt-7-sol')])).model,
     'gpt-7-sol',
   );
 });
 
-test('unavailable models and models without requested effort are ineligible', () => {
+test('active catalog controls eligibility regardless of API-only metadata', () => {
   const models = [
     model('gpt-6-sol'),
     model('gpt-8-sol', ['low']),
-    { ...model('gpt-9-sol'), visibility: 'hide' },
-    { ...model('gpt-10-sol'), supported_in_api: false },
+    { ...model('gpt-9-sol'), supported_in_api: false },
   ];
   assert.equal(
-    resolveDispatch(DEFAULTS, request, () => ({ models })).model,
-    'gpt-6-sol',
-  );
-  assert.throws(
-    () => resolveDispatch(DEFAULTS, { ...request, effort: 'ultra' }, catalog),
-    /No available Codex model.*effort "ultra"/,
+    resolveDispatch(DEFAULTS, request, catalog(models)).model,
+    'gpt-9-sol',
   );
   assert.throws(
     () =>
-      resolveDispatch(DEFAULTS, { ...request, model: 'gpt-9-sol' }, () => ({
-        models,
-      })),
+      resolveDispatch(
+        DEFAULTS,
+        { ...request, model: 'gpt-10-sol' },
+        catalog(models),
+      ),
     /No available Codex model/,
   );
   assert.throws(
     () =>
-      resolveDispatch(DEFAULTS, { ...request, model: 'latest:terra' }, catalog),
-    /No available Codex model/,
+      resolveDispatch(
+        DEFAULTS,
+        { ...request, effort: 'high' },
+        catalog([model('gpt-8-sol', ['low'])]),
+      ),
+    /No available Codex model.*effort "high"/,
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(
+        DEFAULTS,
+        { ...request, effort: 'unsupported' },
+        catalog(),
+      ),
+    /Unsupported codex effort/,
   );
 });
 
-test('explicit repository pins and per-request model and effort overrides win', () => {
+test('explicit repository pins and per-request overrides retain precedence', () => {
   const pinned = structuredClone(DEFAULTS);
   pinned.capabilities.implementation.codex.model = 'gpt-6-sol';
-  assert.equal(resolveDispatch(pinned, request, catalog).model, 'gpt-6-sol');
+  assert.equal(resolveDispatch(pinned, request, catalog()).model, 'gpt-6-sol');
   const override = resolveDispatch(
     pinned,
     { ...request, model: 'gpt-6.2-sol', effort: 'high' },
-    catalog,
+    catalog(),
   );
-  assert.equal(override.model, 'gpt-6.2-sol');
   assert.deepEqual(override.source, { model: 'override', effort: 'override' });
   assert.equal(
-    resolveDispatch(pinned, { ...request, model: 'latest:sol' }, catalog).source
-      .model,
-    'runtime catalog (override: latest:sol)',
+    resolveDispatch(pinned, { ...request, model: 'latest:sol' }, catalog())
+      .source.model,
+    'active session list_agent_models (override: latest:sol)',
   );
   assert.equal(
     resolveDispatch(
       DEFAULTS,
       { tool: 'codex', capability: 'implementation' },
-      catalog,
+      catalog(),
     ).spawn.agent_type,
     null,
   );
 });
 
-test('missing or malformed runtime catalogs fail with an explicit no-fallback limitation', () => {
-  for (const read of [
-    () => {
-      throw new Error('runtime missing');
+test('repository support restrictions intersect runtime capabilities including overrides', () => {
+  const restricted = withDefaults({
+    supported: {
+      codex: { models: { 'latest:sol': ['medium'], 'gpt-6.10-sol': ['low'] } },
     },
-    () => JSON.parse('{}'),
-    () => JSON.parse('{"models":[{}]}'),
-  ])
-    assert.throws(
-      () => resolveDispatch(DEFAULTS, request, read),
-      /Runtime availability and effort information are required; no fallback is configured/,
-    );
+  });
+  assert.equal(
+    resolveDispatch(restricted, request, catalog()).model,
+    'gpt-6.2-sol',
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(restricted, { ...request, effort: 'high' }, catalog()),
+    /Unsupported codex effort/,
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(
+        restricted,
+        { ...request, model: 'gpt-7-astra' },
+        catalog(),
+      ),
+    /Unsupported codex model/,
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(restricted, request, catalog([model('gpt-6.10-sol')])),
+    /within repository restrictions/,
+  );
 });
 
-test('Claude rolling aliases and version pins preserve effort validation and disclose catalog limitations', () => {
+test('legacy concrete support maps preserve inherited selectors without admitting unlisted versions', () => {
+  const legacy = withDefaults({
+    supported: {
+      codex: { models: { 'gpt-6-sol': ['medium'], 'gpt-6.2-sol': ['high'] } },
+    },
+  });
+  assert.equal(resolve(legacy, request).model, 'latest:sol');
+  assert.equal(resolveDispatch(legacy, request, catalog()).model, 'gpt-6-sol');
+  assert.equal(
+    resolveDispatch(legacy, { ...request, effort: 'high' }, catalog()).model,
+    'gpt-6.2-sol',
+  );
+  assert.throws(
+    () => resolve(legacy, { ...request, model: 'latest:luna' }),
+    /Unsupported codex model/,
+  );
+});
+
+test('missing, fallback, and malformed catalogs fail with the no-fallback diagnostic', () => {
+  assert.throws(
+    () => resolveDispatch(DEFAULTS, request),
+    /active session must supply list_agent_models.*no fallback/,
+  );
+  for (const data of [
+    {},
+    {
+      models: [
+        {
+          slug: 'gpt-8-sol',
+          visibility: 'list',
+          supported_in_api: true,
+          supported_reasoning_levels: [{ effort: 'medium' }],
+        },
+      ],
+    },
+    { source: 'codex debug models', models: [model('gpt-8-sol')] },
+    { source: 'list_agent_models', models: [null] },
+    { source: 'list_agent_models', models: [{}] },
+    {
+      source: 'list_agent_models',
+      models: [{ slug: '', efforts: ['medium'] }],
+    },
+    {
+      source: 'list_agent_models',
+      models: [{ slug: 'gpt-8-sol', efforts: [] }],
+    },
+    {
+      source: 'list_agent_models',
+      models: [{ slug: 'gpt-8-sol', efforts: [null] }],
+    },
+    {
+      source: 'list_agent_models',
+      models: [model('gpt-8-sol'), model('gpt-8-sol')],
+    },
+  ])
+    assert.throws(
+      () =>
+        resolveDispatch(DEFAULTS, request, () =>
+          JSON.parse(JSON.stringify(data)),
+        ),
+      /Invalid active-session model catalog.*Runtime availability and effort information are required/,
+    );
+  assert.throws(
+    () =>
+      resolveDispatch(DEFAULTS, request, () => {
+        throw new Error('reader failed');
+      }),
+    /reader failed.*no fallback/,
+  );
+});
+
+test('Claude aliases and pins disclose unverified availability and effort support and reject known lowering', () => {
   const result = resolveDispatch(DEFAULTS, {
     tool: 'claude',
     role: 'ac-implementer',
   });
   assert.equal(result.model, 'opus');
   assert.ok('limitation' in result);
-  assert.match(result.limitation, /availability at spawn time/);
+  assert.match(
+    result.limitation,
+    /availability and effort support cannot be verified/,
+  );
+  for (const family of ['opus', 'sonnet']) {
+    assert.throws(
+      () =>
+        resolveDispatch(DEFAULTS, {
+          tool: 'claude',
+          role: 'ac-implementer',
+          model: `claude-${family}-4-6`,
+          effort: 'xhigh',
+        }),
+      /Unsupported claude effort/,
+    );
+    assert.equal(
+      resolveDispatch(DEFAULTS, {
+        tool: 'claude',
+        role: 'ac-implementer',
+        model: `claude-${family}-4-6`,
+        effort: 'high',
+      }).effort,
+      'high',
+    );
+  }
   assert.equal(
     resolveDispatch(DEFAULTS, {
       tool: 'claude',

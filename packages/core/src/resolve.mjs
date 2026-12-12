@@ -11,12 +11,30 @@ export const TOOLS = ['claude', 'codex'];
  * @param {string} model
  * @returns {string[] | null}
  */
-function supportedEfforts(policy, tool, model) {
+export function supportedEfforts(policy, tool, model) {
   const supported = policy.supported[tool];
+  if (tool === 'claude' && /^claude-(opus|sonnet)-4-6(?:-|$)/.test(model)) {
+    const configured =
+      supported.models[model] ?? supported.models[model.split('-')[1]];
+    return (
+      configured?.filter(
+        (/** @type {string} */ effort) => effort !== 'xhigh',
+      ) ?? null
+    );
+  }
   if (supported.models[model]) return supported.models[model];
   if (tool === 'codex') {
     const family = model.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1];
     if (family) return supported.models[`latest:${family}`] ?? null;
+    if (model.startsWith('latest:')) {
+      const efforts = Object.entries(supported.models)
+        .filter(
+          ([slug]) =>
+            slug.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1] === model.slice(7),
+        )
+        .flatMap(([, efforts]) => efforts);
+      return efforts.length ? [...new Set(efforts)] : null;
+    }
   }
   if (
     supported.modelIdPattern &&
