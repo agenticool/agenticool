@@ -175,7 +175,7 @@ A skill cannot change the session model in either tool, so inline work runs at w
 
 | Component | Claude Code | Codex | Checked by |
 | --- | --- | --- | --- |
-| Leaf and PR rework delivery (isolated, default) | `ac-implementer` through the Agent tool; worktree under `.claude/worktrees/`; independent reviewer | `ac-implementer` through `spawn_agent` with `fork_turns: "none"`; worktree under `.codex/worktrees/`; independent reviewer | same source and `references/delivery.md`; routing tests |
+| Leaf and PR rework delivery (isolated, default) | `ac-implementer` through the Agent tool; worktree under `.claude/worktrees/`; independent reviewer | `ac-implementer` through `spawn_agent` with `fork_turns: "none"`; CLI-provided managed worktree or isolated writable fallback; independent reviewer | same source and `references/delivery.md`; routing tests |
 | Container queue (main thread, sequential) | `/ac-implement` with `references/queue.md` | `$ac-implement` with `references/queue.md` | same source; routing tests |
 | Explicit inline implementation (small leaf or rework) | `/ac-implement inline`, session settings | `$ac-implement inline`, session settings | same source; routing tests |
 | Stack operations | `/ac-stack`, loaded by the worktree's creator with the Skill tool | `$ac-stack`, loaded by the worktree's creator | same source; routing tests |
