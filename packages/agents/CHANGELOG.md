@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.2.0](https://github.com/agenticool/agenticool/compare/agents-v0.1.1...agents-v0.2.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agents:** remove project board management ([#82](https://github.com/agenticool/agenticool/issues/82))
+
+### Features
+
+* **agents:** bundle standalone freshness action ([#90](https://github.com/agenticool/agenticool/issues/90)) ([bf2ab83](https://github.com/agenticool/agenticool/commit/bf2ab8367ece287125f2d093818fc6a4b71f9ac2))
+* **agents:** initialize shared agent rules and tool pointers ([#92](https://github.com/agenticool/agenticool/issues/92)) ([115f399](https://github.com/agenticool/agenticool/commit/115f399f84cf1bc43274d8b7d176af2ef189e6ca))
+* **agents:** remove project board management ([#82](https://github.com/agenticool/agenticool/issues/82)) ([70b58e0](https://github.com/agenticool/agenticool/commit/70b58e0381efa880446eca9b0c8d1b0a7e5a4be5))
+* **dispatch:** reconcile container issues with GITHUB_TOKEN ([#81](https://github.com/agenticool/agenticool/issues/81)) ([02096a6](https://github.com/agenticool/agenticool/commit/02096a64a6c760af7a09ba16646e56f1467cef67))
+
+
+### Bug Fixes
+
+* **agents:** use Codex CLI managed worktrees for delivery ([#107](https://github.com/agenticool/agenticool/issues/107)) ([42ecd54](https://github.com/agenticool/agenticool/commit/42ecd541316fbee6074c4208c9d0214f5c6fb882))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.1.1 to ^0.2.0
+
 ## [0.1.1](https://github.com/agenticool/agenticool/compare/agents-v0.1.0...agents-v0.1.1) (2026-10-30)
 
 
