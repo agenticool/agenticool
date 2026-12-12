@@ -1,6 +1,6 @@
 ---
 name: ac-stack
-description: "Build or adopt stacked {{label}} branches, stack on an unmerged prerequisite PR, link existing PRs into a native stack, cascade rebases, and sync after a merge with the gh stack extension, run by the agent that created the worktree. Use when a {{label}} delivery in {{repository}} splits a leaf into stacked layers, builds on another issue's open PR, or must rebase a stack after its base moved or merged. Never creates PRs or merges."
+description: "Build or adopt stacked {{label}} branches, stack on an unmerged prerequisite PR, link existing PRs into a native stack, cascade rebases, and sync after a merge with the gh stack extension, run by the delivery owner in its verified owned worktree. Use when a {{label}} delivery in {{repository}} splits a leaf into stacked layers, builds on another issue's open PR, or must rebase a stack after its base moved or merged. Never creates PRs or merges."
 argument-hint: "<build|adopt|link|cascade|sync> [branches | PR URLs]"
 codex:
   display_name: "{{label}}: Stack"
@@ -9,7 +9,7 @@ codex:
 ---
 # {{label}} stack
 
-You run this skill yourself, in the worktree you created for the delivery, and you perform every command here. No other agent runs it for you, and you never run it in a worktree you did not create. Read `.agents/worktree-isolation.md` first if you have not yet.
+You run this skill yourself, in the worktree you own for the delivery, and you perform every command here. Verify ownership under `.agents/worktree-isolation.md`, including for a tool-provided checkout created for this writer. No other agent runs it for you, and you never run it in a worktree you do not own. Read `.agents/worktree-isolation.md` first if you have not yet.
 
 Authority: the delivery request covers building your own branches, pushing them, and linking their existing PRs into a native stack. It never covers merges, auto-merge, creating PRs (the delivery procedure opens them through REST), editing PR descriptions, or deleting branches or stacks.
 

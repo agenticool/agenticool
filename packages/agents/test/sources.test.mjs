@@ -285,7 +285,7 @@ test('the delivery owner runs stack operations itself through the shared stack s
       lineWith(
         section(files.get(path), 'Stack'),
         `Run every stack operation yourself with the ac-stack skill`,
-        'in the worktree you created',
+        'in the worktree you own',
       ),
       path,
     );
@@ -300,7 +300,7 @@ test('the delivery owner runs stack operations itself through the shared stack s
   for (const path of STACK) {
     const content = files.get(path);
     assert.ok(
-      lineWith(content, 'You run this skill yourself', 'worktree you created'),
+      lineWith(content, 'You run this skill yourself', 'worktree you own'),
       path,
     );
     assert.match(content, /git worktree list --porcelain/, path);
@@ -380,7 +380,7 @@ test('delivery stops when another worktree has the target branch checked out', (
       "stop and report that worktree's path",
       'no forced checkout',
       'no deleting or renaming the other worktree or its branch',
-      'no `git worktree prune` or `git worktree remove` on a worktree you did not create',
+      'no `git worktree prune` or `git worktree remove` on a worktree you do not own',
     ),
   );
   for (const path of STACK)
