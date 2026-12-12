@@ -65,6 +65,12 @@ npm ci
 npm run check   # format, lint, typecheck, and tests with a 90% coverage gate
 ```
 
+This repository consumes the workspace packages directly. Its generated shared rules live in `AGENTICOOL.md`; `CLAUDE.md`, `AGENTS.md`, and `opencode.json` load that file. Repository-specific checks, release rules, and package conventions stay below the pointer in `AGENTS.md`. Use the `ac-migrate` skill to preserve existing rules when consolidating instruction files.
+
+Deliver issues through `ac-implement`, review changes through `ac-review-code`, and file issues through `ac-create-github-issue`. The generated skills and agents use this repository's `.agents/policy.json`. File a separate issue for a gap that blocks delivery.
+
+After changing agent sources or policy, run `npx agenticool-agents generate` and `npx agenticool-agents sync`. `npm run check` checks generated and synced files against the workspace packages. Its tests also run the workspace CLI's `init` and then `check` in an empty temporary Git repository. The `CI: checks` workflow runs this command on every pull request.
+
 ## Releases
 
 Standalone actions export to dedicated repositories through a separately activated workflow. See [action releases](docs/action-releases.md) for target names, scoped credentials, version tags, and retry instructions.
