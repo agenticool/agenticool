@@ -1,0 +1,7 @@
+# Generated from @agenticool/agents/sources/workflows/ac-migrate.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`.
+interface:
+  display_name: 'Widgets: Migrate instructions'
+  short_description: Preserve local rules and migrate shared instructions onto AGENTICOOL.md
+  default_prompt: Use $ac-migrate to migrate this repository's existing agent instructions onto AGENTICOOL.md.
+policy:
+  allow_implicit_invocation: true

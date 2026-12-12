@@ -15775,7 +15775,7 @@ function init(base = process.cwd()) {
   ])
     if (lstatSync(join4(base, path), { throwIfNoEntry: false }))
       throw new Error(
-        `${path} already exists. Follow the migration guide in @agenticool/agents README, then run agenticool-agents generate and sync.`
+        `${path} already exists. Use the ac-migrate skill (see @agenticool/agents README migration guide) to preserve existing rules and migrate onto AGENTICOOL.md.`
       );
   originRepository(base);
   if (!existsSync3(join4(base, POLICY_PATH))) {
