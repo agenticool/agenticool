@@ -18,7 +18,7 @@ Repository `{{repository}}`. Read `.agents/issue-creation.md` and the matching `
 This skill pins the main-thread model and effort for the turn from `.agents/policy.json` (`issue-creation`). A `model` or `effort` override in the request applies to this turn by naming it (`/model`, `--model`, `--effort`), not through this skill.
 <!-- /claude-only -->
 <!-- codex-only -->
-Codex skills cannot set the session model. The repository policy for `issue-creation` is `npx agenticool-agents resolve --tool codex --capability issue-creation`; state its model and effort in your first message as `Advisory policy: ...`, not as requested settings, because nothing dispatched this session and it runs whatever model Codex started with. Start Codex with `codex -m <model> -c model_reasoning_effort=<effort>` to run the session at that policy, or at an explicit override.
+Codex skills cannot set the session model. The repository policy for `issue-creation` is `npx agenticool-agents resolve --tool codex --capability issue-creation --advisory`; state its model and effort in your first message as `Advisory policy: ...`, not as requested settings, because nothing dispatched this session and it runs whatever model Codex started with. Start Codex with `codex -m <model> -c model_reasoning_effort=<effort>` to run the session at that policy, or at an explicit override.
 <!-- /codex-only -->
 
 ## Plan
@@ -38,6 +38,8 @@ Spawn one `ac-issue-triager` for the batch instead when the filing needs indepen
 Record severity, priority and size in the body and as labels, using `severity: <value>`, `priority: P#`, and `size: XS|S|M|L`.
 
 A filing with a single leaf and no other dependency judgment still classifies inline.
+
+{{> runtime-models}}
 
 Resolve the triager settings with `npx agenticool-agents resolve --tool <tool> --role ac-issue-triager`, adding `--model` or `--effort` only for a `triager` override in the request. If it exits non-zero, stop and report its message. Send only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label list, which reason above applies, and the `Policy:` line (`Policy: tool=<tool> role=ac-issue-triager model=<model> effort=<effort> (model: <source>, effort: <source>)`). Do not send the transcript or your intended verdict. Apply its severity, Priority, Size, labels, `EDGES` line, and independence groups: every returned edge joins the planned blocked-by edges, and each draft's Dependencies section names its blockers. Once you spawn it, never override its verdict with your own. On SPLIT_REQUIRED, split and re-triage only the affected drafts, plus their sibling leaves when the split changes a new container's leaves. There is no second pass otherwise. Only the triager forms independence groups.
 

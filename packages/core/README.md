@@ -70,8 +70,11 @@ With `{ passthrough: true }`, a wrapper parses its own options and forwards the 
 | `placeholders(policy)` | The `{{placeholder}}` values a source may use |
 | `DEFAULTS`, `withDefaults(policy)` | The model, effort, role, and rubric defaults in `src/defaults.json`, and the merge `loadPolicy` applies: capabilities and roles by name, supported models by tool, and the rubric as a whole |
 | `TOOLS` | `['claude', 'codex']` |
-| `resolve(policy, { tool, role?, capability?, model?, effort? })` | The model, effort, and spawn parameters for a role or capability, with overrides applied one setting at a time; unsupported values throw |
+| `resolve(policy, { tool, role?, capability?, model?, effort? })` | The model, effort, and spawn parameters for a role or capability, with overrides applied one setting at a time; generation-time configuration validation, retaining rolling selectors. Dispatch callers use `resolveDispatch` |
+| `resolveDispatch(policy, request, catalog?)` | Requires a fresh active-session `list_agent_models` catalog reader for Codex; intersects offered models and efforts with repository restrictions to select the newest compatible `latest:<family>` version. Missing evidence fails closed. Claude aliases use policy validation, reject known effort reductions, and report that active availability and effort caps are unverified. No fallback is configured. |
 | `implementationEffort(policy, { decision?, transitions? })` | The implementation effort a recorded decision earns under the rubric |
+
+An embedded catalog reader returns `{ source: "list_agent_models", models: [{ slug: "<offered ID>", efforts: ["<supported effort>"] }] }` from the spawning session's tool output. Separate CLI processes and cached or bundled model lists are insufficient. Concrete repository support maps also constrain inherited rolling selectors to the listed versions and efforts. `resolve` provides configuration-only advisory settings without runtime discovery.
 
 The schema is also exported as `@agenticool/core/policy.schema.json`, so a policy file can point its `$schema` at `node_modules/@agenticool/core/src/policy.schema.json`.
 

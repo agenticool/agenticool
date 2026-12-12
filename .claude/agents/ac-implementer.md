@@ -4,7 +4,7 @@ description: Isolated owner of one Agenticool leaf issue or PR rework, the defau
 tools: Agent, Bash, Read, Edit, Write, Grep, Glob, Skill
 isolation: worktree
 color: green
-model: claude-opus-5-5
+model: opus
 effort: medium
 ---
 <!-- Generated from @agenticool/agents/sources/roles/ac-implementer.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`. -->

@@ -18,7 +18,7 @@ The format, the ownership rules, and every pre-flight rule are in `node_modules/
 This skill pins the main-thread model and effort for the turn from `.agents/policy.json` (`issue-creation`). A `model` or `effort` override in the request applies to this turn by naming it (`/model`, `--model`, `--effort`), not through this skill.
 <!-- /claude-only -->
 <!-- codex-only -->
-Codex skills cannot set the session model, and nothing dispatched this session, so the `issue-creation` policy is advisory: the session keeps whatever model and effort Codex started with. Resolve it with `npx agenticool-agents resolve --tool codex --capability issue-creation` and state it in your first message as `Advisory policy: tool=codex capability=issue-creation model=<model> effort=<effort>`. Never present it as `Requested settings:`, because no dispatcher requested it. Start Codex with `codex -m <model> -c model_reasoning_effort=<effort>` to run the session at that policy, or at an explicit override.
+Codex skills cannot set the session model, and nothing dispatched this session, so the `issue-creation` policy is advisory: the session keeps whatever model and effort Codex started with. Resolve it with `npx agenticool-agents resolve --tool codex --capability issue-creation --advisory` and state it in your first message as `Advisory policy: tool=codex capability=issue-creation model=<model> effort=<effort>`. Never present it as `Requested settings:`, because no dispatcher requested it. Start Codex with `codex -m <model> -c model_reasoning_effort=<effort>` to run the session at that policy, or at an explicit override.
 <!-- /codex-only -->
 
 ## Authority
@@ -36,6 +36,8 @@ Run `npx agenticool-spec plan <spec>`. It makes no GitHub call. When it exits no
 ## 2. Independence groups
 
 Only the triager forms independence groups, by the definition in `.agents/independence-groups.md`. It groups the whole plan at once, so leaves of different phase epics can be delivered in parallel. Skip this step when the tree has fewer than two leaves.
+
+{{> runtime-models}}
 
 Otherwise create a scratch directory outside the repository (`mktemp -d`) and run `npx agenticool-spec plan <spec> --bodies <scratch>/bodies --json <scratch>/plan.json`, which writes each rendered body to `<scratch>/bodies/<KEY>.md` and the parsed plan, with each item's `key`, `parent`, and `blockedBy`, to `plan.json`. Resolve the triager settings with `npx agenticool-agents resolve --tool <tool> --role ac-issue-triager`, adding `--model` or `--effort` only for a `triager` override in the request. If it exits non-zero, stop and report its message. Spawn one `ac-issue-triager` for the plan with the resolved model and effort. Send only the drafts of every leaf in the plan, stack layers included (Plan ID as ref, title, and the rendered body from `<scratch>/bodies/<Plan ID>.md`), each leaf's parent key and blocker keys from `plan.json`, the reason `dependency judgment: plan-wide independence groups only, container ref Plan; metadata comes from the specification`, and the `Policy:` line (`Policy: tool=<tool> role=ac-issue-triager model=<model> effort=<effort> (model: <source>, effort: <source>)`).
 

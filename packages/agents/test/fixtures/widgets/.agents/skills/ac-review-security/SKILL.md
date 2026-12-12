@@ -17,6 +17,8 @@ Runs only when a person explicitly asked for a security review. If the request c
 
 ## Dispatch
 
+For each Codex dispatch, call the active session's `list_agent_models` tool immediately before resolution. Save only the models it offers for spawning and their explicitly supported reasoning efforts to a temporary JSON file outside the repository, with shape `{"source":"list_agent_models","models":[{"slug":"<model ID>","efforts":["<supported effort>"]}]}`. Add `--catalog <file>` to the resolver command below. Use the tool output as evidence; never infer omitted models or efforts. A separate `codex debug models` process, cached files, and bundled catalogs do not establish availability in this session. If the tool is absent or omits effort support, stop and report that active-runtime availability and capability information is unavailable; no fallback is configured. Never use `--advisory` for a spawn.
+
 Run `npx agenticool-agents resolve --tool <tool> --role ac-security-reviewer`, adding `--model` or `--effort` only for an override. If it exits non-zero, stop and report its message verbatim. Compose `Policy: tool=<tool> role=ac-security-reviewer model=<model> effort=<effort> (model: <source>, effort: <source>)`.
 
 Packet: repo, branch, head SHA, base SHA, scope, the worktree path, and the `Policy:` line.

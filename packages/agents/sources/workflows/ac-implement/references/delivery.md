@@ -62,6 +62,8 @@ This gate applies to the initial submission only. Commit, push, and confirm no P
 
 Independent review is required for changes across components, shared contracts, security boundaries, and other substantial behavior changes. It is always required, however small the diff, for changes to agent instructions (`.agents/`, `.claude/`, `.codex/`, and `AGENTS.md`), {{#infrastructure}}`infrastructure/`, `.terrateam/`, {{/infrastructure}}`.github/workflows/`, {{#infrastructure}}CDK account or environment checks, {{/infrastructure}}or anything else that changes how prod or shared resources are planned, applied, locked, deployed, or gated. Outside those paths, a localized low-risk change, documentation, or a mechanical edit may skip it, and the PR body then says `Pre-PR review: skipped (<reason>)`.
 
+{{> runtime-models}}
+
 Resolve the reviewer settings with `npx agenticool-agents resolve --tool <tool> --role ac-code-reviewer`, adding `--model` or `--effort` only for a `reviewer` override; if it exits non-zero, return BLOCKED with its message. Spawn a fresh ac-code-reviewer with the resolved model and effort and the review packet, with `review_mode=pre_pr`, your branch as the remote ref, your worktree path, and its resolved `Policy:` line (`Policy: tool=<tool> role=ac-code-reviewer model=<model> effort=<effort> (model: <source>, effort: <source>)`). {{> review-packet}} Leave out your self-assessment.
 
 <!-- claude-only -->

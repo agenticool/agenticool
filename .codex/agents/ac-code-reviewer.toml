@@ -1,6 +1,6 @@
 # Generated from @agenticool/agents/sources/roles/ac-code-reviewer.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`.
 # Model and reasoning effort are intentionally absent: the skills pass the
-# repository policy (gpt-6.1-sol, high) or a prompt override to spawn_agent.
+# repository policy (latest:sol, high) or a prompt override to spawn_agent.
 name = "ac-code-reviewer"
 description = "Independent read-only review of a pushed Agenticool branch against the linked issue's acceptance criteria and exact base/head SHAs. Pre-PR gate when spawned by a delivery owner (the ac-implement thread or an isolated implementer); findings-only review when spawned by the ac-review-code skill. Returns APPROVE, REQUEST CHANGES, or BLOCKED. Never runs tests, edits, or touches PRs."
 default_permissions = ":read-only"

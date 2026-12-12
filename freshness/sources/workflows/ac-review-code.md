@@ -26,6 +26,8 @@ You gather the inputs and dispatch `ac-code-reviewer`; you do not review the dif
 
 ## Dispatch
 
+{{> runtime-models}}
+
 Run `npx agenticool-agents resolve --tool <tool> --role ac-code-reviewer`, adding `--model` or `--effort` only for an override. If it exits non-zero, stop and report its message verbatim. Compose `Policy: tool=<tool> role=ac-code-reviewer model=<model> effort=<effort> (model: <source>, effort: <source>)`.
 
 Build the factual review packet with `review_mode=requested`, the PR URL for a PR target, the URL of every closing issue, the remote ref (`pull/<N>/head` for a PR, the branch otherwise), `base_fallback` when Gather used it, and the `Policy:` line. {{> review-packet}} Leave out your own opinion of the change.
