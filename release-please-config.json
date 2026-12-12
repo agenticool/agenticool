@@ -21,7 +21,14 @@
       "component": "spec"
     },
     "packages/agents": {
-      "component": "agents"
+      "component": "agents",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "/freshness/package.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   }
 }
