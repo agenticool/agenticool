@@ -26,7 +26,8 @@ test('freshness build includes runtime resources and rejects stale bundles and t
     'agents/src/freshness-entry.mjs': 'console.log("fixture");\n',
     'agents/sources/nested/check.md': 'Source',
     'agents/templates/template.md': 'Template',
-    'agents/package.json': '{"version":"1.0.0"}',
+    'agents/package.json':
+      '{"version":"1.0.0","dependencies":{"@agenticool/core":"^1.0.0"}}',
     'core/src/defaults.json': '{}',
     'core/src/policy.schema.json': '{}',
   };
@@ -47,7 +48,7 @@ test('freshness build includes runtime resources and rejects stale bundles and t
     /fixture/,
   );
   for (const [path, content] of Object.entries(files).filter(
-    ([path]) => !path.includes('/src/'),
+    ([path]) => !path.includes('/src/') && !path.endsWith('package.json'),
   ))
     assert.equal(
       readFileSync(join(base, path.replace('agents/', 'freshness/')), 'utf8'),
@@ -56,6 +57,33 @@ test('freshness build includes runtime resources and rejects stale bundles and t
   assert.equal(
     readFileSync(join(base, 'freshness/dist/defaults.json'), 'utf8'),
     '{}',
+  );
+  assert.equal(run('--check').status, 0);
+  const metadata = join(base, 'freshness/package.json');
+  assert.deepEqual(JSON.parse(readFileSync(metadata, 'utf8')), {
+    type: 'module',
+    version: '1.0.0',
+  });
+  writeFileSync(
+    join(base, 'packages/agents/package.json'),
+    '{"version":"2.0.0","dependencies":{"@agenticool/core":"^2.0.0"}}',
+  );
+  assert.equal(run('--check').status, 1, 'release metadata must stay current');
+  const config = JSON.parse(
+    readFileSync(
+      new URL('../release-please-config.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const [extra] = config.packages['packages/agents']['extra-files'];
+  assert.deepEqual(extra, {
+    type: 'json',
+    path: '/freshness/package.json',
+    jsonpath: '$.version',
+  });
+  writeFileSync(
+    join(base, extra.path.slice(1)),
+    `${JSON.stringify({ ...JSON.parse(readFileSync(metadata, 'utf8')), version: '2.0.0' }, null, 2)}\n`,
   );
   assert.equal(run('--check').status, 0);
   renameSync(
