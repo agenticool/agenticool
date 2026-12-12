@@ -6,7 +6,7 @@ description: "Deliver one Widgets GitHub issue or rework one Widgets PR through 
 
 # Widgets implement
 
-You are the dispatcher in this thread. The implementer is the delivery owner: it creates and owns the worktree, claims the issue, implements, validates, handles its review findings, runs stack, and opens the ready-for-review PR. No separate orchestrator agent exists.
+You are the dispatcher in this thread. The implementer is the delivery owner: it verifies ownership of its worktree under `.agents/worktree-isolation.md`, claims the issue, implements, validates, handles its review findings, runs stack, and opens the ready-for-review PR. No separate orchestrator agent exists.
 
 ## Resolve the target
 

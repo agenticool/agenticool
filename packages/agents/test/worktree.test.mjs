@@ -67,3 +67,46 @@ test('Codex CLI delivery uses the managed checkout and falls back without reloca
     );
   }
 });
+
+test('stack, routing, and resume use verified ownership for both tools', () => {
+  for (const prefix of ['.agents/skills', '.claude/skills']) {
+    const stack = rendered.get(`${prefix}/ac-stack/SKILL.md`);
+    assert.ok(stack);
+    assert.match(
+      stack,
+      /Verify ownership under `\.agents\/worktree-isolation\.md`/,
+    );
+    assert.match(
+      stack,
+      /including for a tool-provided checkout created for this writer/,
+    );
+    assert.match(stack, /never run it in a worktree you do not own/);
+    // Worktree ownership never expands authority over another writer's branch.
+    assert.match(
+      stack,
+      /A command could move a branch that another worktree has checked out, or a branch you do not own/,
+    );
+    assert.match(stack, /You own a branch in two cases/);
+    for (const path of [
+      `${prefix}/ac-stack/SKILL.md`,
+      `${prefix}/ac-implement/SKILL.md`,
+      `${prefix}/ac-implement/references/delivery.md`,
+      `${prefix}/ac-implement/references/queue.md`,
+    ]) {
+      const content = rendered.get(path);
+      assert.ok(content);
+      assert.match(content, /\.agents\/worktree-isolation\.md/);
+      assert.doesNotMatch(
+        content,
+        /worktree you created|worktree you did not create|worktree this delivery created|creates and owns the worktree|agent that created the worktree/,
+      );
+    }
+    assert.match(
+      section(
+        rendered.get(`${prefix}/ac-implement/references/delivery.md`),
+        'Stack',
+      ),
+      /worktree you own under/,
+    );
+  }
+});

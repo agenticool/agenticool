@@ -165,7 +165,7 @@ Agents are for work that needs a fresh context or a hard boundary. An agent defi
 - `ac-code-reviewer`: the independent, read-only pre-PR gate and requested reviews. A reviewer must not share the implementer's context or self-assessment, so it is always a separate agent.
 - `ac-security-reviewer`: explicitly requested read-only security review.
 - `ac-issue-triager`: independent classification, decomposition, and dependency judgment, when an ad hoc filing batch needs it, and for every spec delivery plan.
-- `ac-implementer`: the default isolated delivery owner for one leaf or PR rework. It creates the worktree, claims, implements, validates, handles review findings, runs stacks, and opens the PR. It never delegates to another implementer.
+- `ac-implementer`: the default isolated delivery owner for one leaf or PR rework. It verifies worktree ownership, claims, implements, validates, handles review findings, runs stacks, and opens the PR. It never delegates to another implementer.
 
 Skills are also the policy adapter. A skill is what a person invokes (`/ac-implement`, `$ac-implement`), it runs in the main thread where it can ask a question, and it is the only place that can apply the repository policy at spawn time. That last point decides the split for Codex: a Codex agent file that sets `model` or `model_reasoning_effort` takes precedence over every spawn-time value, so a pinned agent file would defeat prompt overrides. The generated Codex agents therefore carry neither field, and the skills pass the resolved values to `spawn_agent` on every dispatch. Codex also loads repository skills in an untrusted project but loads project agents only after trust, so a skill is the right place to tell the contributor that the agents are missing. In Claude Code the per-invocation `model` and `effort` parameters already override frontmatter, so the generated Claude agents pin the policy and the skills still pass the resolved values explicitly for the same reason: a dispatch must never depend on a session or contributor default.
 
@@ -178,7 +178,7 @@ A skill cannot change the session model in either tool, so inline work runs at w
 | Leaf and PR rework delivery (isolated, default) | `ac-implementer` through the Agent tool; worktree under `.claude/worktrees/`; independent reviewer | `ac-implementer` through `spawn_agent` with `fork_turns: "none"`; CLI-provided managed worktree or isolated writable fallback; independent reviewer | same source and `references/delivery.md`; routing tests |
 | Container queue (main thread, sequential) | `/ac-implement` with `references/queue.md` | `$ac-implement` with `references/queue.md` | same source; routing tests |
 | Explicit inline implementation (small leaf or rework) | `/ac-implement inline`, session settings | `$ac-implement inline`, session settings | same source; routing tests |
-| Stack operations | `/ac-stack`, loaded by the worktree's creator with the Skill tool | `$ac-stack`, loaded by the worktree's creator | same source; routing tests |
+| Stack operations | `/ac-stack`, loaded by the verified worktree owner with the Skill tool | `$ac-stack`, loaded by the verified worktree owner | same source; routing tests |
 | Issue creation | `.claude/skills/ac-create-github-issue` (pins the `issue-creation` policy for the turn) | `.agents/skills/ac-create-github-issue` | same source; routing tests |
 | Spec delivery plan | `/ac-spec-to-issues` | `$ac-spec-to-issues` | same source; command sequence tests; `@agenticool/spec` tests |
 | Issue triage (when filing needs it) | `.claude/agents/ac-issue-triager.md` (`Read, Grep, Glob, Bash`) | `.codex/agents/ac-issue-triager.toml` (`:read-only`) | same source |
@@ -189,7 +189,7 @@ A skill cannot change the session model in either tool, so inline work runs at w
 
 "Same source" means the Claude and Codex files are rendered from one Markdown file; only the tool-only blocks differ (how to spawn, how to load a skill, how the worktree is created, and the Claude reviewer's optional detached checkout). The package tests render every role, workflow, and Markdown reference for both tools against a fixture consumer and require every shared line in both renderings. The routing tests also check behavior: each source names the same agents, skills, and references in both tools; `ac-implement` dispatches a leaf and rework to an implementer by default and runs the read-only queue for containers; the queue stays sequential unless a person asks for parallel delivery; the delivery owner loads `ac-stack` itself; the pre-PR review stays mandatory on its paths; issue filing classifies inline unless it needs independent judgment; and only the four shipped roles resolve and generate, so no generated file names an `orchestrator` or `stack-manager` agent.
 
-`worktree-isolation.md` owns the setup and ownership rules for every role and skill. The worktree's creator runs every mutation in it, stack operations included.
+`worktree-isolation.md` owns the setup and ownership rules for every role and skill. The verified worktree owner runs every mutation in it, stack operations included.
 
 ### Model and effort policy
 

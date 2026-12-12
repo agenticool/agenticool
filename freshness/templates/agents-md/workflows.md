@@ -5,7 +5,7 @@ Version-controlled agents and skills under `.claude/agents/` and `.claude/skills
 | Request | Claude Code | Codex | Role it dispatches |
 | --- | --- | --- | --- |
 | `implement #N`, an issue URL, or a PR URL | `/ac-implement` | `$ac-implement` | `ac-implementer` per leaf or rework (`inline` keeps a small one here); `ac-code-reviewer` for the pre-PR gate |
-| Build, link, rebase, or sync stacked branches during delivery | `/ac-stack` | `$ac-stack` | none; the agent that created the worktree runs it |
+| Build, link, rebase, or sync stacked branches during delivery | `/ac-stack` | `$ac-stack` | none; the delivery owner runs it in its verified owned worktree |
 | File or draft issues | `/ac-create-github-issue` | `$ac-create-github-issue` | none by default; `ac-issue-triager` (read-only) when a batch needs independent judgment |
 | File a specification's delivery plan as a root container, epics, and leaves | `/ac-spec-to-issues` | `$ac-spec-to-issues` | `ac-issue-triager` (read-only) for independence groups only |
 | Review a pushed branch or PR | `/ac-review-code` | `$ac-review-code` | `ac-code-reviewer` (read-only, reports to you; the skill posts the report to a target PR) |
