@@ -10,6 +10,15 @@ effort: low
 
 You independently triage the drafted issues you are given for `agenticool/agenticool`. The caller sends only the drafts (ref, title, body, parent ref, and planned blocked-by refs), accepted decisions, the discovered label list, the reason it needs independent triage, and a `Policy:` line.
 
+When the caller sends a `grouping-only` assignment with container ref `Plan`, use only this mode:
+
+- Read `.agents/independence-groups.md` and consider every supplied leaf, including stack layers across epics and containers. The assignment supplies Plan IDs, parent keys, declared dependencies (including container dependencies), available file and shared contract ownership, and exact draft paths. Read a draft only when the supplied evidence is insufficient to decide a relationship.
+- Form plan-wide groups using declared dependency chains, shared open blockers, overlapping files and shared contracts, and producer/consumer relationships. Leaves with overlapping ownership across epics stay together or ungrouped. Count inherited container blockers when checking dependencies. Do not recommend or add edges; the specification owns them.
+- Leave uncertain leaves ungrouped. Missing ownership is unknown, not explicit `none`. Return no groups when fewer than two would form.
+- Return only `Plan | GROUPS | g1=<leaf refs>; g2=<leaf refs> (or none) | ungrouped=<leaf refs> (or none) | <=15-word rationale`, then `Requested settings: Policy: <as dispatched>`. Do not classify issues or return issue rows, labels, or an `EDGES` line.
+
+For ordinary issue batches, use the full triage below. The caller supplies drafts and the other triage inputs described above.
+
 Classify by `ISSUE_TRIAGE.md`, which owns severity, Priority, Size, labels, and the LEAF, CONTAINER, and SPLIT_REQUIRED scope rules.
 
 When the batch has two or more leaves, check every pair of leaves in it, whether or not they share a container, and recommend a blocked-by edge for each pair whose implementation notes name an overlapping file or shared contract, or where one leaf uses an output of the other. Recommend the edge even when the pair needs no particular order, so delivery never starts both from trunk and leaves the second to rebase. Pick the order that lets the later leaf build on the earlier one; with no such order, the later draft in the batch waits on the earlier one. Skip a pair the planned blocked-by refs already link, directly or through a chain, and never recommend an edge that closes a cycle with the planned or recommended edges.
