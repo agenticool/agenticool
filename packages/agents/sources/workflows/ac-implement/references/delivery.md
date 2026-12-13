@@ -73,7 +73,7 @@ Spawn with the Agent tool: `subagent_type` from the resolver's `spawn.subagent_t
 Spawn with `spawn_agent`: `agent_type`, `model`, and `reasoning_effort` from the resolver's `spawn` object, and `fork_turns: "none"`. Always pass both settings, as implement's Dispatch explains, and stop on an unknown `agent_type`.
 <!-- /codex-only -->
 
-If Codex refuses nested reviewer depth, send the packet path to the main thread for implement's review-depth fallback and handle every finding in the report it returns. You need APPROVE for that exact base/head pair. On REQUEST CHANGES: fix, rerun the affected gates, push, and re-review with the re-review packet `.agents/review.md` defines. After two rejected rounds, return BLOCKED with the open findings instead of looping. Any base/head change before the PR opens invalidates the approval. Never self-approve, and never review your own diff in place of the reviewer.
+If Codex refuses nested reviewer depth, send the packet path to the main thread for implement's review-depth fallback and handle every finding in the complete report at the returned reference. If the reference is unreadable, request a readable copy or the complete report inline before acting on its verdict. Preserve the reviewed base/head pair and every requested settings line from the compact handoff. You need APPROVE for that exact base/head pair. On REQUEST CHANGES: fix, rerun the affected gates, push, and re-review with the re-review packet `.agents/review.md` defines. After two rejected rounds, return BLOCKED with the open findings instead of looping. Any base/head change before the PR opens invalidates the approval. Never self-approve, and never review your own diff in place of the reviewer.
 
 ## PR
 

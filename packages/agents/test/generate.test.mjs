@@ -478,7 +478,9 @@ test('the review packet has one source that the reviewer, the delivery procedure
     'a changed-file summary',
     'the relevant validation results',
     'verified prerequisites',
-    "A re-review packet adds the previous round's base and head SHAs and its complete report",
+    'A re-review packet adds the previous and current base/head SHAs',
+    'reference to the complete previous report readable by both agents',
+    'If that reference is unavailable, supply the complete report inline',
   ])
     assert.ok(packet.includes(field), field);
   for (const path of [
