@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/agenticool/agenticool/compare/core-v0.2.0...core-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* **agents:** follow rolling runtime model defaults ([#110](https://github.com/agenticool/agenticool/issues/110)) ([ec58665](https://github.com/agenticool/agenticool/commit/ec58665688f63fc0a36cb6a56576de611f557727))
+
 ## [0.2.0](https://github.com/agenticool/agenticool/compare/core-v0.1.1...core-v0.2.0) (2026-12-25)
 
 
