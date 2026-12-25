@@ -48,6 +48,8 @@ for (const [index, path] of inBoth(
   );
   assert.ok(reference);
   assert.ok(role);
+  const reconcile = delegate.match(/^git update-ref --no-deref .*$/m)?.[0];
+  assert.ok(reconcile);
 
   test(`${tool} delegates once and returns authority before the caller reconciles`, () => {
     assert.ok(role.includes(path));
@@ -76,6 +78,8 @@ for (const [index, path] of inBoth(
       const human = join(root, 'human');
       const owner = join(root, 'owner');
       const stacker = join(root, 'stacker');
+      const syncer = join(root, 'syncer');
+      const otherRemote = join(root, 'wrong-remote.git');
       const other = join(root, 'other worktree');
       const upstream = join(root, 'upstream');
       const trunk = 'refs/heads/main';
@@ -98,8 +102,10 @@ for (const [index, path] of inBoth(
       git(owner, 'config', 'rebase.updateRefs', 'true');
       git(owner, 'config', 'user.name', 'Stack test');
       git(owner, 'config', 'user.email', 'stack@example.org');
-      git(owner, 'worktree', 'add', '--detach', stacker, original);
-      assert.deepEqual(git(stacker, 'rev-parse', 'HEAD'), original);
+      git(root, 'init', '-q', '--bare', '-b', 'main', otherRemote);
+      git(owner, 'remote', 'set-url', '--push', 'origin', remote);
+      git(owner, 'config', `url.${otherRemote}.pushInsteadOf`, remote);
+      assert.equal(git(owner, 'remote', 'get-url', '--push', 'origin'), remote);
 
       const sharedState = join(human, '.git', 'gh-stack.json');
       const otherState = join(
@@ -109,14 +115,20 @@ for (const [index, path] of inBoth(
       const commands = [
         ...reference.matchAll(/^\x60\x60\x60bash\n([\s\S]*?)^\x60\x60\x60$/gm),
       ].map((match) => match[1].trim());
-      const [checks, fetch, probe, rebase, push, patch] = commands;
+      const [checks, bootstrap, probe, rebase, push, prChecks] = commands;
       const apiCalls = join(root, 'api');
+      const prBase = join(root, 'pr-base');
+      const prHead = join(root, 'pr-head');
       const env = {
         ...process.env,
         remote_url: remote,
         trunk_ref: trunk,
         extension_status: extension === 'available' ? '0' : '1',
         api_calls: apiCalls,
+        pr_base: prBase,
+        pr_head: prHead,
+        repo: 'octo-user/widgets',
+        pr: '20',
       };
       // The fake CLI rejects every extension operation other than the probe.
       const fakeGh = `gh() {
@@ -124,22 +136,45 @@ for (const [index, path] of inBoth(
           return "$extension_status"
         fi
         printf '%s\\n' "$*" >> "$api_calls"
-        [ "$*" = 'api --hostname github.com -X PATCH repos/octo-user/widgets/pulls/20 -f base=main' ]
+        case "$*" in
+          'api --hostname github.com repos/octo-user/widgets/pulls/10 --jq '*)
+            printf 'closed\\ttrue\\tocto-user/widgets\\tagent/97-first\\t%s\\tocto-user/widgets\\tmain\\t%s\\n' "$merged_head" "$merged_commit"
+            ;;
+          'api --hostname github.com repos/octo-user/widgets/pulls/20 --jq '*)
+            printf 'open\\tocto-user/widgets\\tagent/97-second\\t%s\\tocto-user/widgets\\t%s\\n' "$(cat "$pr_head")" "$(cat "$pr_base")"
+            ;;
+          'api --hostname github.com -X PATCH repos/octo-user/widgets/pulls/20 -f base=main')
+            printf 'main' > "$pr_base"
+            ;;
+          *) return 1 ;;
+        esac
       }`;
+      let writer = stacker;
       /** @param {string} script @param {Record<string, string>} vars */
-      const run = (script, vars = {}) =>
-        spawnSync('bash', ['-ec', `${fakeGh}\n${checks}\n${script}`], {
-          cwd: stacker,
-          env: { ...env, ...vars },
-          encoding: 'utf8',
-        });
+      const run = (script, vars = {}, cwd = writer) =>
+        spawnSync(
+          'bash',
+          ['-ec', `${fakeGh}\n${checks}\n${prChecks}\n${script}`],
+          {
+            cwd,
+            env: { ...env, ...vars },
+            encoding: 'utf8',
+          },
+        );
       /** @param {string} script @param {Record<string, string>} vars */
-      function ok(script, vars = {}) {
-        const result = run(script, vars);
+      function ok(script, vars = {}, cwd = writer) {
+        const result = run(script, vars, cwd);
         assert.equal(result.status, 0, result.stderr);
         return result.stdout.trim();
       }
 
+      git(owner, 'config', `url.${otherRemote}.insteadOf`, remote);
+      const rewritten = run('verify_transport', {}, owner);
+      assert.notEqual(rewritten.status, 0);
+      assert.match(rewritten.stderr, /rewrote the stack transport destination/);
+      git(owner, 'config', '--unset', `url.${otherRemote}.insteadOf`);
+      ok(bootstrap, { stacker_path: stacker, trunk_sha: original }, owner);
+      assert.equal(git(stacker, 'rev-parse', 'HEAD'), original);
       assert.equal(ok(probe), `gh stack ${extension}`);
       assert.match(
         run('verify_target', { branch_ref: trunk }).stderr,
@@ -174,39 +209,80 @@ for (const [index, path] of inBoth(
         assert.equal(remoteHead(branch), head);
       }
 
-      // GitHub can squash-merge the lower PR without changing local trunk.
+      assert.equal(git(otherRemote, 'for-each-ref'), '');
+
+      // GitHub can squash-merge a lower PR and delete its branch.
       git(root, 'clone', '-q', remote, upstream);
       git(upstream, 'merge', '--squash', 'origin/agent/97-first');
       const nextTrunk = commit(upstream, 'squash.txt');
-      git(upstream, 'push', 'origin', 'main');
+      git(
+        upstream,
+        'push',
+        'origin',
+        'main',
+        `${lower}:refs/pull/10/head`,
+        `:${first}`,
+      );
       assert.notEqual(
-        spawnSync('git', ['cat-file', '-e', nextTrunk], { cwd: stacker })
-          .status,
+        spawnSync('git', ['cat-file', '-e', nextTrunk], { cwd: owner }).status,
         0,
       );
       writeFileSync(sharedState, 'existing stack metadata\n');
       writeFileSync(otherState, 'existing linked-worktree metadata\n');
 
-      // Sync the surviving layer using the merged layer's old head as its boundary.
+      // A separate sync starts at the live trunk without a tracking ref update.
+      ok(bootstrap, { stacker_path: syncer, trunk_sha: nextTrunk }, owner);
+      writer = syncer;
+      assert.equal(git(syncer, 'rev-parse', 'HEAD'), nextTrunk);
+      assert.equal(git(owner, 'show-ref'), localRefs);
+      ok('verify_remote "$branch_ref" ""', { branch_ref: first });
+      assert.equal(remoteHead('refs/pull/10/head'), lower);
+
+      const syncInputs = {
+        branch_ref: second,
+        expected_remote: upper,
+        old_head: upper,
+        old_parent: lower,
+        old_parent_ref: first,
+        new_parent: nextTrunk,
+        merged_pr: '10',
+        merged_head: lower,
+        merge_commit: nextTrunk,
+        merged_commit: nextTrunk,
+      };
+      assert.match(
+        run(rebase, { ...syncInputs, old_head: lower }).stderr,
+        /does not contain the verified head/,
+      );
+      assert.match(
+        run(rebase, {
+          ...syncInputs,
+          old_head: lower,
+          unpublished_authorized: 'yes',
+        }).stderr,
+        /does not contain the verified head/,
+      );
+      assert.equal(git(syncer, 'rev-parse', 'HEAD'), nextTrunk);
+
+      assert.match(
+        run('verify_merged_anchor', { ...syncInputs, merged_head: original })
+          .stderr,
+        /Merged PR #10 verification failed/,
+      );
+
+      // Sync uses the merged PR's retained head as the boundary.
       ok(
         `verify_remote "$trunk_ref" "$new_parent"
-          ${fetch}
+          verify_merged_anchor
           verify_target
           verify_remote "$branch_ref" "$expected_remote"
           git merge-base --is-ancestor "$old_parent" "$old_head"
           ${rebase}`,
-        {
-          source_ref: trunk,
-          branch_ref: second,
-          expected_remote: upper,
-          old_head: upper,
-          old_parent: lower,
-          new_parent: nextTrunk,
-        },
+        syncInputs,
       );
-      const synced = git(stacker, 'rev-parse', 'HEAD');
-      assert.equal(git(stacker, 'rev-parse', 'HEAD^'), nextTrunk);
-      assert.equal(git(stacker, 'show', 'HEAD:upper.txt'), 'upper.txt');
+      const synced = git(syncer, 'rev-parse', 'HEAD');
+      assert.equal(git(syncer, 'rev-parse', 'HEAD^'), nextTrunk);
+      assert.equal(git(syncer, 'show', 'HEAD:upper.txt'), 'upper.txt');
       ok(
         `verify_target
           verify_remote "$branch_ref" "$expected_remote"
@@ -214,11 +290,60 @@ for (const [index, path] of inBoth(
         { branch_ref: second, expected_remote: upper, new_head: synced },
       );
       assert.equal(remoteHead(second), synced);
-      ok(patch, { repo: 'octo-user/widgets', pr: '20', new_base: 'main' });
-      assert.equal(
-        readFileSync(apiCalls, 'utf8'),
-        'api --hostname github.com -X PATCH repos/octo-user/widgets/pulls/20 -f base=main\n',
+
+      const prInputs = {
+        branch_ref: second,
+        verified_head: synced,
+        new_parent: nextTrunk,
+        old_base: 'agent/97-first',
+        new_base: 'main',
+      };
+      const returnInputs = {
+        ...prInputs,
+        returned_head: synced,
+        recorded_local: upper,
+      };
+      const recover = `verify_target
+        verify_remote "$branch_ref" "$returned_head"
+        verify_pr "$new_base"
+        ${reconcile}`;
+      writeFileSync(prHead, synced);
+      writeFileSync(prBase, 'unexpected-base');
+      assert.match(
+        run('change_pr_base', prInputs).stderr,
+        /PR #20 verification failed/,
       );
+      assert.equal(readFileSync(prBase, 'utf8'), 'unexpected-base');
+      assert.doesNotMatch(readFileSync(apiCalls, 'utf8'), /-X PATCH/);
+      // The push completed, but the unexpected PR base blocks local recovery.
+      assert.match(
+        run(recover, returnInputs, owner).stderr,
+        /PR #20 verification failed/,
+      );
+      assert.equal(remoteHead(second), synced);
+      assert.equal(git(owner, 'show-ref'), localRefs);
+      writeFileSync(prBase, prInputs.old_base);
+      ok('change_pr_base', prInputs);
+      assert.equal(readFileSync(prBase, 'utf8'), 'main');
+      const prCalls = readFileSync(apiCalls, 'utf8')
+        .trim()
+        .split('\n')
+        .slice(-3);
+      assert.match(
+        prCalls[0],
+        /^api --hostname github.com repos\/octo-user\/widgets\/pulls\/20 --jq /,
+      );
+      assert.equal(
+        prCalls[1],
+        'api --hostname github.com -X PATCH repos/octo-user/widgets/pulls/20 -f base=main',
+      );
+      assert.equal(prCalls[2], prCalls[0]);
+
+      // The refs and PR base now account for the terminated stacker's writes.
+      ok(recover, returnInputs, owner);
+      assert.equal(git(owner, 'rev-parse', second), synced);
+      assert.notEqual(run(recover, returnInputs, owner).status, 0);
+      const reconciledRefs = git(owner, 'show-ref');
 
       // A remote move after inspection must fail the original lease.
       ok('verify_remote "$branch_ref" "$expected_remote"', {
@@ -240,9 +365,14 @@ for (const [index, path] of inBoth(
       assert.notEqual(raced.status, 0);
       assert.match(raced.stderr, /stale info/);
       assert.equal(remoteHead(second), nextTrunk);
-      assert.equal(remoteHead(first), lower);
+      ok('verify_remote "$branch_ref" ""', { branch_ref: first });
       assert.equal(remoteHead(blocked), original);
-      assert.equal(git(owner, 'show-ref'), localRefs);
+      assert.match(
+        run(recover, { ...returnInputs, recorded_local: synced }, owner).stderr,
+        /expected.*found/,
+      );
+      assert.equal(git(owner, 'show-ref'), reconciledRefs);
+      assert.equal(git(owner, 'rev-parse', 'unrelated'), upper);
       assert.equal(git(owner, 'rev-parse', 'HEAD'), upper);
       assert.equal(git(human, 'symbolic-ref', 'HEAD'), trunk);
       assert.equal(git(human, 'rev-parse', 'HEAD'), original);
