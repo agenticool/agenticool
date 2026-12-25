@@ -41,12 +41,23 @@ for (const path of paths) {
       /`met`.*head, approval base \(`base`\), and `stackReady`/,
     );
     assert.match(startup, /`dispatch.base` branch\/SHA/);
-    assert.match(startup, /one Claim check when current/);
+    assert.match(
+      startup,
+      /one Claim check when current and scoped to the target/,
+    );
   });
 
   test(`${path}: incomplete or conflicting handoffs cannot bypass Gate`, () => {
     const startup = section(rendered.get(path), 'Startup checklist');
     assert.match(startup, /omitted field is unknown/);
+    assert.match(
+      startup,
+      /`PR=none` means it found no qualifying PR that closes the issue/,
+    );
+    assert.match(
+      startup,
+      /If intake did not check PRs by the target head branch, make that targeted lookup/,
+    );
     assert.match(
       startup,
       /Read the issue body or relevant comments for anything missing/,
