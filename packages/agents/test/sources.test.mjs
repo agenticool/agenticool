@@ -35,7 +35,12 @@ const rendered = {
 
 test('caller skills relay the agent result verbatim in both tools', () => {
   const files = rendered;
-  for (const skill of ['ac-implement', 'ac-review-code', 'ac-review-security'])
+  for (const skill of [
+    'ac-implement',
+    'ac-review-code',
+    'ac-review-security',
+    'ac-stack',
+  ])
     for (const path of [
       `.claude/skills/${skill}/SKILL.md`,
       `.agents/skills/${skill}/SKILL.md`,
@@ -112,6 +117,7 @@ test('removed coordination roles cannot be selected through any entry point', ()
     'ac-implementer',
     'ac-issue-triager',
     'ac-security-reviewer',
+    'ac-stacker',
   ]);
   for (const capability of ['orchestration', 'stack-management'])
     assert.equal(policy.capabilities[capability], undefined, capability);
