@@ -130,7 +130,7 @@ If an invocation is verified safe in a later version, use it only for an authori
 - **Inspect.** Compare the supplied chain with Git ancestry and the existing PR bases. Report any mismatch with the exact refs and SHAs. Leave refs and PRs unchanged.
 - **Build.** Use only supplied, delivery-owned branch names and commit SHAs. An existing published layer must match its expected head and ancestry. For each new layer, verify the desired parent SHA is an ancestor of its starting commit. Detach at that starting commit and publish with the explicit empty lease below. When the starting commit is the parent tip, the delivery owner adds the layer's changes after the handoff.
 - **Rebase.** Work bottom to top, using each parent's new verified head and the child's old parent boundary from the packet. Detach at `old_head`. Run the rebase command below without naming a branch. Verify the new parent is an ancestor of the detached result. Compare the old and new layer ranges for unexpected dropped or extra changes before publishing. The owner must authorize any conflict resolution that needs a decision. Report conflicted files using `git diff --name-only --diff-filter=U`. Abort only the stacker's rebase in its worktree when blocked.
-- **Sync.** Verify GitHub reports the supplied parent PR as merged, with the supplied old parent head and same repository and base branch. Verify that its recorded merge commit is reachable from the verified trunk SHA. Recover the old parent through the PR ref when needed and skip the live-branch equality check for that merged anchor. For the check below, set `merged_pr` and `old_parent_ref` from the packet and `merge_commit` from GitHub. Use the supplied old parent head as the boundary and current trunk as the new parent for the first surviving layer. Rebase and publish that layer, then cascade. Leave the merged branch intact. GitHub may have already retargeted the surviving PR. Apply the PR-base procedure only when a retarget remains necessary.
+- **Sync.** Verify GitHub reports the supplied parent PR as merged, with the supplied old parent head, repository, and expected PR base. The expected PR base may be another layer. Verify that its recorded merge commit is reachable from the verified trunk SHA. Recover the old parent through the PR ref when needed and skip the live-branch equality check for that merged anchor. For the check below, set `merged_pr`, `old_parent_ref`, and the full historical PR base ref `merged_base_ref` from the packet. Set `merge_commit` from GitHub. Use the supplied old parent head as the boundary and current trunk as the new parent for the first surviving layer. Rebase and publish that layer, then cascade. Leave the merged branch intact. GitHub may have already retargeted the surviving PR. Apply the PR-base procedure only when a retarget remains necessary.
 - **Link.** Verify the existing PRs from bottom to top. When no native command qualifies, use their immediate-parent PR bases as the stack. If a base needs changing and the packet authorizes the exact transition, use the PR-base procedure below. Report GitHub's resulting base chain and whether a native link was applied.
 
 ```bash
@@ -154,12 +154,12 @@ verify_merged_anchor() {
   local actual expected
   actual=$(gh api --hostname github.com "repos/$repo/pulls/$merged_pr" --jq \
     '[.state, .merged, .head.repo.full_name, .head.ref, .head.sha, .base.repo.full_name, .base.ref, .merge_commit_sha] | @tsv') || return 1
-  expected=$(printf 'closed\ttrue\t%s\t%s\t%s\t%s\t%s\t%s' "$repo" "${old_parent_ref#refs/heads/}" "$old_parent" "$repo" "${trunk_ref#refs/heads/}" "$merge_commit")
+  expected=$(printf 'closed\ttrue\t%s\t%s\t%s\t%s\t%s\t%s' "$repo" "${old_parent_ref#refs/heads/}" "$old_parent" "$repo" "${merged_base_ref#refs/heads/}" "$merge_commit")
   if [ "$actual" != "$expected" ]; then
     printf 'Merged PR #%s verification failed. Expected [%s], found [%s]\n' "$merged_pr" "$expected" "$actual" >&2
     return 1
   fi
-  git merge-base --is-ancestor "$merge_commit" "$new_parent"
+  git merge-base --is-ancestor "$merge_commit" "$trunk_sha"
 }
 
 verify_pr() {
