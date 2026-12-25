@@ -20,3 +20,4 @@ export {
   runQueue,
   stackReady,
 } from './queue.mjs';
+export { runWorktree } from './worktrees.mjs';

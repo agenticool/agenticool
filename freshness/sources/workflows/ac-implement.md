@@ -1,7 +1,7 @@
 ---
 name: ac-implement
 description: "Deliver one {{label}} GitHub issue or rework one {{label}} PR through an isolated implementer by default. Use for \"implement #N\", \"implement <issue URL>\", \"rework <PR URL>\", or \"deliver this epic\" in {{repository}}. The main thread runs the queue script, dispatches one leaf at a time, and records fixed results. An explicit inline keyword keeps a small leaf or rework in the main thread."
-argument-hint: "<#N | issue URL | PR URL> [inline] [parallel] [model <name>] [effort <level>] [reviewer ...]"
+argument-hint: "<#N | issue URL | PR URL> [inline] [parallel] [model <name>] [effort <level>] [reviewer ...] [keep-worktree]"
 codex:
   display_name: "{{label}}: Implement"
   short_description: "Dispatch an isolated issue delivery or PR rework"
@@ -14,7 +14,7 @@ You are the dispatcher in this thread. The implementer is the delivery owner: it
 ## Resolve the target
 
 1. Parse `#N`, an issue URL, or a PR URL in `{{repository}}`. Another repository is BLOCKED here. For a PR, read its number, branch, base/head, and closing issue through REST, and dispatch it with its closing leaf's ledger row even when that row says `in review`; never pick a different leaf with `--next`. The implementer reads the review findings.
-2. Parse `inline`, `parallel`, and overrides. `reviewer model <name>` and `reviewer effort <level>` target only ac-code-reviewer. Unprefixed `model <name>` or `effort <level>`, and `implementer` prefixes, target only ac-implementer. Preserve explicit constraints in every continuation and recovery handoff.
+2. Parse `inline`, `parallel`, `keep-worktree`, and overrides. Pass `keep-worktree` to the delivery owner when requested. `reviewer model <name>` and `reviewer effort <level>` target only ac-code-reviewer. Unprefixed `model <name>` or `effort <level>`, and `implementer` prefixes, target only ac-implementer. Preserve explicit constraints in every continuation and recovery handoff.
 3. Run `git fetch origin` and record the fresh `origin/main` SHA. Read the current procedures from trunk if the checkout may be stale.
 4. Run `npx agenticool-dispatch queue <issue>` and `--next` as [references/queue.md](references/queue.md) describes, for a single leaf or a container.
 
@@ -67,6 +67,10 @@ Validate a medium implementer's escalation request against the rubric, keep expl
 ## Review depth fallback
 
 If Codex refuses main -> implementer -> reviewer depth, the implementer sends the factual review packet path here. The main thread spawns the reviewer with its own resolved `model`, `reasoning_effort`, and `fork_turns: "none"`, asks the reviewer to save its complete report outside tracked paths at a location both agents can read if the runtime permits that output, and return only the verdict, blockers, reviewed base/head pair, report reference, and requested settings. The reviewer stays read-only toward repository and GitHub state. The main thread reads only the verdict and blocker lines plus the reviewed identities, report reference, and requested settings, and relays that compact handoff to the implementer, which reads the complete findings and handles them under the exact-SHA approval and two-round limit. If the runtime cannot write a report or the reference is unreadable, the reviewer returns the complete report in its result and the main thread saves it outside tracked paths and passes the readable path to the implementer. If no shared readable path is available, pass the complete report inline. Never truncate or omit findings during recovery. Read a detailed report only to explain a blocker requiring a person's decision.
+
+## Cleanup after handoff
+
+After the implementer finishes and you record its READY FOR REVIEW fixed result, run from outside its worktree: `npx agenticool-dispatch worktree handoff <run> --pr <url> --branch <branch> --head <pushed-SHA>`, adding `--keep` when requested, then `npx agenticool-dispatch worktree cleanup <run>`. Only the dispatcher releases the active registration after the worker has stopped. Never record a successful handoff for failed, blocked, interrupted, or still-running deliveries. Inline delivery follows the same sequence after leaving its worktree. Report the cleanup result, including skip reasons. Cleanup defaults off; the person can opt in per clone with `git config --local agenticool.worktreeCleanup true`. Never enable it on their behalf. `cleanup <run> --dry-run` checks eligibility without removal.
 
 ## Report
 
