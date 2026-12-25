@@ -23,6 +23,8 @@ Runs only when a person explicitly asked for a security review. If the request c
 
 ## Dispatch
 
+{{> runtime-models}}
+
 Run `npx agenticool-agents resolve --tool <tool> --role ac-security-reviewer`, adding `--model` or `--effort` only for an override. If it exits non-zero, stop and report its message verbatim. Compose `Policy: tool=<tool> role=ac-security-reviewer model=<model> effort=<effort> (model: <source>, effort: <source>)`.
 
 Packet: repo, branch, head SHA, base SHA, scope, the worktree path, and the `Policy:` line.

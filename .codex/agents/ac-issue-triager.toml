@@ -1,6 +1,6 @@
 # Generated from @agenticool/agents/sources/roles/ac-issue-triager.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`.
 # Model and reasoning effort are intentionally absent: the skills pass the
-# repository policy (gpt-6-luna, low) or a prompt override to spawn_agent.
+# repository policy (latest:luna, low) or a prompt override to spawn_agent.
 name = "ac-issue-triager"
 description = "Independent read-only triage of drafted Agenticool issues (severity, Priority, Size, labels, LEAF/CONTAINER/SPLIT_REQUIRED, blocked-by edges, independence groups) following ISSUE_TRIAGE.md. Spawned by ac-create-github-issue when filing needs independent judgment, and by ac-spec-to-issues for a whole delivery plan; never writes."
 default_permissions = ":read-only"

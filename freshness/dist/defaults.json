@@ -8,7 +8,7 @@
         "effort": "medium"
       },
       "codex": {
-        "model": "gpt-6.1-sol",
+        "model": "latest:sol",
         "effort": "medium"
       }
     },
@@ -19,18 +19,18 @@
         "effort": "low"
       },
       "codex": {
-        "model": "gpt-6-luna",
+        "model": "latest:luna",
         "effort": "low"
       }
     },
     "implementation": {
       "summary": "Delegated leaf delivery and PR rework through ready-for-review PRs; advisory only for explicit inline delivery",
       "claude": {
-        "model": "claude-opus-5-5",
+        "model": "opus",
         "effort": "medium"
       },
       "codex": {
-        "model": "gpt-6.1-sol",
+        "model": "latest:sol",
         "effort": "medium"
       }
     },
@@ -41,7 +41,7 @@
         "effort": "high"
       },
       "codex": {
-        "model": "gpt-6.1-sol",
+        "model": "latest:sol",
         "effort": "high"
       }
     },
@@ -52,7 +52,7 @@
         "effort": "max"
       },
       "codex": {
-        "model": "gpt-6-astra",
+        "model": "latest:astra",
         "effort": "high"
       }
     }
@@ -75,15 +75,12 @@
       }
     },
     "codex": {
-      "description": "Model slugs accepted by spawn_agent, with the reasoning efforts each supports. Keep this in step with the Codex model catalog (`codex debug models`).",
+      "description": "Generation-time effort validation for rolling family selectors. Dispatch intersects repository restrictions with the active session list_agent_models catalog.",
       "models": {
-        "gpt-6.1-sol": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "gpt-6-sol": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "gpt-6-astra": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "gpt-6-luna": ["low", "medium", "high", "xhigh", "max"],
-        "gpt-5.6-sol": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "gpt-5.6-terra": ["low", "medium", "high", "xhigh", "max", "ultra"],
-        "gpt-5.6-luna": ["low", "medium", "high", "xhigh", "max"]
+        "latest:sol": ["low", "medium", "high", "xhigh", "max", "ultra"],
+        "latest:astra": ["low", "medium", "high", "xhigh", "max", "ultra"],
+        "latest:luna": ["low", "medium", "high", "xhigh", "max"],
+        "latest:terra": ["low", "medium", "high", "xhigh", "max", "ultra"]
       }
     }
   },

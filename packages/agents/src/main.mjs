@@ -8,6 +8,7 @@ import {
   parseCli,
   loadPolicy,
   POLICY_PATH,
+  resolveDispatch,
   resolve,
 } from '@agenticool/core';
 import { check, generate } from './generate.mjs';
@@ -24,6 +25,14 @@ const OPTIONS = {
   capability: { type: 'string', description: 'Capability to resolve' },
   model: { type: 'string', description: 'Model override (resolve)' },
   effort: { type: 'string', description: 'Effort override (resolve)' },
+  catalog: {
+    type: 'string',
+    description: 'Fresh active-session list_agent_models JSON file (resolve)',
+  },
+  advisory: {
+    type: 'boolean',
+    description: 'Configuration only; session settings apply (resolve)',
+  },
   pr: { type: 'string', description: 'Pull request number (publish-review)' },
   base: { type: 'string', description: 'Reviewed base SHA (publish-review)' },
   head: { type: 'string', description: 'Reviewed head SHA (publish-review)' },
@@ -34,7 +43,15 @@ const OPTIONS = {
 };
 /** @type {Record<string, string[]>} */
 const COMMAND_OPTIONS = {
-  resolve: ['tool', 'role', 'capability', 'model', 'effort'],
+  resolve: [
+    'tool',
+    'role',
+    'capability',
+    'model',
+    'effort',
+    'catalog',
+    'advisory',
+  ],
   init: [],
   generate: [],
   check: [],
@@ -53,8 +70,9 @@ const optionsFor = (names) =>
  * help throws CliHelp, and every other failure throws its own error.
  * @param {string[]} args
  * @param {string} [base] the consumer repository root
+ * @param {() => import('@agenticool/core').RuntimeCatalog} [catalog] active embedded runtime catalog
  */
-export function main(args, base = process.cwd()) {
+export function main(args, base = process.cwd(), catalog) {
   const [command, ...rest] = args;
   const commandHelp = defineCli(USAGE, OPTIONS);
   if (command === '--help' || command === '-h')
@@ -76,15 +94,37 @@ export function main(args, base = process.cwd()) {
   if (command === 'resolve') {
     if (options.role && options.capability)
       throw cliError(cli, 'Use --role or --capability, not both');
+    if (options.advisory && options.catalog)
+      throw cliError(cli, 'Use --advisory or --catalog, not both');
     const policy = loadPolicy(base);
-    const resolved = resolve(policy, {
-      tool: option('tool'),
-      role: option('role'),
-      capability: option('capability'),
-      model: option('model'),
-      effort: option('effort'),
-    });
-    console.log(JSON.stringify(resolved, null, 2));
+    const catalogPath = option('catalog');
+    const resolved = (options.advisory ? resolve : resolveDispatch)(
+      policy,
+      {
+        tool: option('tool'),
+        role: option('role'),
+        capability: option('capability'),
+        model: option('model'),
+        effort: option('effort'),
+      },
+      catalogPath
+        ? () => JSON.parse(readFileSync(catalogPath, 'utf8'))
+        : catalog,
+    );
+    console.log(
+      JSON.stringify(
+        options.advisory
+          ? {
+              ...resolved,
+              advisory: true,
+              limitation:
+                'Configuration only; session settings apply. Runtime availability and effort support were not queried.',
+            }
+          : resolved,
+        null,
+        2,
+      ),
+    );
     return 0;
   }
   if (command === 'init') {

@@ -37,7 +37,15 @@ function capture(args, base = FIXTURE) {
   });
   try {
     return {
-      status: main(args, base),
+      status: main(args, base, () => ({
+        source: 'list_agent_models',
+        models: [
+          {
+            slug: 'gpt-6.1-sol',
+            efforts: ['xhigh'],
+          },
+        ],
+      })),
       stdout: out.join('\n'),
       stderr: err.join('\n'),
     };
@@ -191,5 +199,71 @@ test('the publish-review command reports every failure as not posted', () => {
         FIXTURE,
       ),
     /Review not posted: the report reviewed/,
+  );
+});
+
+test('resolve requires active-session evidence and never queries a separate CLI catalog', () => {
+  const base = consumer(policy);
+  const catalog = join(base, 'catalog.json');
+  writeFileSync(
+    catalog,
+    JSON.stringify({
+      source: 'list_agent_models',
+      models: [{ slug: 'gpt-6.1-sol', efforts: ['high'] }],
+    }),
+  );
+  const args = [
+    BIN,
+    'resolve',
+    '--tool',
+    'codex',
+    '--role',
+    'ac-code-reviewer',
+  ];
+  const result = spawnSync(process.execPath, [...args, '--catalog', catalog], {
+    cwd: base,
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).spawn.model, 'gpt-6.1-sol');
+  for (const extra of [[], ['--catalog', join(base, 'missing.json')]]) {
+    const failure = spawnSync(process.execPath, [...args, ...extra], {
+      cwd: base,
+      encoding: 'utf8',
+    });
+    assert.equal(failure.status, 1);
+    assert.match(
+      failure.stderr,
+      /Runtime availability and effort information are required/,
+    );
+    assert.equal(failure.stdout, '');
+  }
+});
+
+test('advisory resolution works without discovery for inline delivery, issue filing, and planning', () => {
+  for (const capability of ['implementation', 'issue-creation']) {
+    const base = consumer({ binding: { features: {} } });
+    const result = spawnSync(
+      process.execPath,
+      [
+        BIN,
+        'resolve',
+        '--tool',
+        'codex',
+        '--capability',
+        capability,
+        '--advisory',
+      ],
+      { cwd: base, encoding: 'utf8', env: { ...process.env, PATH: '' } },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const advisory = JSON.parse(result.stdout);
+    assert.equal(advisory.model, 'latest:sol');
+    assert.equal(advisory.advisory, true);
+    assert.match(advisory.limitation, /session settings apply/);
+  }
+  assert.throws(
+    () => main(['resolve', '--advisory', '--catalog', 'catalog.json']),
+    /Use --advisory or --catalog/,
   );
 });
