@@ -211,7 +211,8 @@ test('a container runs as a dependency queue in the owning thread', () => {
       lineWith(
         content,
         'Delivery is sequential by default',
-        'record its result',
+        'to one implementer',
+        'Record each result',
         'before you start the next leaf',
       ),
       `${path} must deliver one leaf at a time and record each result`,
@@ -708,6 +709,48 @@ test('evidence reuse retains complete relevant output and meaningful validation'
   }
 });
 
+test('routine dispatch starts with the compact queue in both tools', () => {
+  for (const path of IMPLEMENT) {
+    const target = section(rendered.get(path), 'Resolve the target');
+    assert.ok(
+      lineWith(
+        target,
+        'For sequential issue delivery, start with one fresh',
+        'npx agenticool-dispatch queue <issue> --next',
+        'metadata directly',
+      ),
+      path,
+    );
+    assert.ok(lineWith(target, 'queue <closing-issue>', 'in review'), path);
+  }
+  for (const path of QUEUE) {
+    const content = rendered.get(path);
+    const deliver = section(content, 'Deliver');
+    assert.ok(
+      lineWith(deliver, 'after each result and on resume', 'fresh `--next`'),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        deliver,
+        'owned elsewhere',
+        'report the claim',
+        'ask the person',
+      ),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        section(content, 'Parallel exception'),
+        'explicit parallel request',
+        'read the full ledger',
+        "script's parallel candidates",
+      ),
+      path,
+    );
+  }
+});
+
 test('queue recomputes and main reads only fixed results until a blocker needs a person', () => {
   const files = rendered;
   for (const path of QUEUE) {
@@ -954,7 +997,7 @@ test('delivery instructions persist later effort decisions and advance after a r
     assert.match(content, /"later":true/);
     assert.match(
       content,
-      /rerun the full ledger rather than blindly using `--next`/,
+      /After a recorded BLOCKED result and claim release, rerun the full ledger/,
     );
     assert.match(content, /saved fixed-result file outside tracked paths/);
   }
