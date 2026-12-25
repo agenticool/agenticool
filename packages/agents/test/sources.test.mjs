@@ -795,16 +795,26 @@ test('specification filing runs the spec commands and asks the triager for plan-
       /`dependency judgment: plan-wide independence groups only, container ref Plan; metadata comes from the specification`/,
       path,
     );
-    assert.match(
-      groups,
-      /Apply only its `Plan \| GROUPS` line and ignore its `EDGES` line/,
-      path,
-    );
+    assert.match(groups, /Use its `Plan \| GROUPS` line/, path);
     assert.match(
       groups,
       /\{ "Plan": \[\["P0\.1", "P1\.2"\], \["P0\.2", "P2\.1"\]\] \}/,
       path,
     );
+    for (const evidence of [
+      'grouping-only',
+      'one row for every leaf',
+      'stack layers included',
+      'parent key',
+      'declared blocker keys',
+      'file and shared contract ownership',
+      'absolute path to its exact rendered draft',
+      'missing ownership evidence as `unknown`',
+      'declared dependencies of the containers',
+      'without the full bodies, label lists, or classification metadata',
+      'grouping result never changes them',
+    ])
+      assert.ok(groups.includes(evidence), `${path}: ${evidence}`);
     const print = section(skill, '3. Print the plan and wait');
     assert.match(
       print,
@@ -859,6 +869,40 @@ test('specification filing runs the spec commands and asks the triager for plan-
       `.claude/skills/ac-spec-to-issues/SKILL.md`,
     ],
   );
+});
+
+test('grouping-only triage preserves dependencies, cross-epic ownership and unknown evidence in both tools', () => {
+  for (const path of [
+    '.claude/agents/ac-issue-triager.md',
+    '.codex/agents/ac-issue-triager.toml',
+  ]) {
+    const triager = rendered.get(path);
+    const mode = triager.slice(
+      triager.indexOf('When the caller sends a `grouping-only`'),
+      triager.indexOf('For ordinary issue batches'),
+    );
+    for (const rule of [
+      'every supplied leaf, including stack layers across epics',
+      'Read a draft only when',
+      'declared dependency chains',
+      'shared open blockers',
+      'overlapping ownership across epics stay together or ungrouped',
+      'inherited container blockers',
+      'Do not recommend or add edges',
+      'Leave uncertain leaves ungrouped',
+      'Missing ownership is unknown, not explicit `none`',
+      'Return only `Plan | GROUPS',
+      'Do not classify issues',
+    ])
+      assert.ok(mode.includes(rule), `${path}: ${rule}`);
+    assert.match(
+      triager,
+      /For ordinary issue batches, use the full triage below/,
+    );
+    assert.match(triager, /Classify by/);
+    assert.match(triager, /recommend a blocked-by edge for each pair/);
+    assert.match(triager, /Return one line per issue, then one `EDGES` line/);
+  }
 });
 
 test('implementation is medium while every review dispatch has its own high settings', () => {
