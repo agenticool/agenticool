@@ -1,6 +1,6 @@
 # Independent code review
 
-The delivery and requested-review skills use this shared packet and review procedure. Read `.agents/evidence.md` once for retrieval and reuse rules. Reviewers stay read-only and never run project code, including tests.
+The delivery and requested-review skills use this shared packet and review procedure. Read `.agents/evidence.md` once for retrieval and reuse rules. Reviewers stay read-only toward repository and GitHub state and never run project code, including tests. The reviewer role permits only an explicitly requested report artifact outside tracked paths for the Codex review-depth fallback.
 
 ## Assignment packet
 
@@ -21,8 +21,8 @@ Docs and comments describe the current state. Report change-history prose unless
 
 ## Re-review
 
-The packet also supplies the previous base/head SHAs, the complete previous report, and updated changed-file and validation summaries. Reuse the earlier review evidence for unchanged scope. Inspect every prior finding and the subsequent changes with `git diff <previous head>..<head>`, or `git range-diff <previous base>..<previous head> <base>..<head>` when the base moved. Read the current affected callers and tests and confirm each finding is fixed or still open.
+The packet also supplies the previous base/head SHAs alongside the current pair, every prior finding with its location and requested fix, updated changed-file and validation summaries, and a reference to the complete previous report. Keep that report outside tracked paths at a location both agents can read, and retain it through delivery. Read the relevant report sections in bounded reads, including acceptance gaps and limits that affect review coverage. If the reference is unavailable, the dispatcher supplies the complete previous report inline. If the complete report cannot be recovered, perform a complete initial review of the current pair and check every supplied prior finding; return BLOCKED if missing evidence prevents a verdict. Reuse the earlier review evidence for unchanged scope. Inspect every prior finding and the subsequent changes with `git diff <previous head>..<head>`, or `git range-diff <previous base>..<previous head> <base>..<head>` when the base moved. Read the current affected callers and tests and confirm each finding is fixed or still open.
 
 Expand review when subsequent changes affect additional behavior or invalidate earlier evidence, including changes introduced by a moved base. Inspect that broader affected scope fully. A narrow fix does not require another complete pass over unchanged scope. Report new defects in the subsequent changes or expanded scope. A newly found acceptance-blocking defect in otherwise unchanged scope is marked `missed earlier`. List earlier findings under `Previous findings` and new ones under `Findings`.
 
-Approval is valid only for the exact reviewed base/head pair. Any change to either needs review of the new pair before opening the PR. Reuse earlier evidence only when the packet provides the previous report and identities; otherwise perform a complete initial review.
+Approval is valid only for the exact reviewed base/head pair. Any change to either needs review of the new pair before opening the PR. Reuse earlier evidence only when the complete previous report is accessible and the packet provides both previous and current identities; otherwise perform a complete initial review.
