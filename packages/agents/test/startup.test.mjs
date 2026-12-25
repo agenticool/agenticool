@@ -31,14 +31,14 @@ for (const path of paths) {
     const startup = section(rendered.get(path), 'Startup checklist');
     assert.match(startup, /explicit parent and sub-issue relationships/);
     assert.match(startup, /verified leaf classification/);
+    assert.match(startup, /`dispatch.dependencies` for blocked-by edges/);
     assert.match(
       startup,
-      /`dispatch.dependencies` supplies the blocked-by edges/,
+      /`dispatch.prerequisites` for each blocker's tracker status/,
     );
-    assert.match(startup, /`dispatch.prerequisites` supplies each blocker's/);
     assert.match(
       startup,
-      /`met`.*head, approval base \(`base`\), and `stackReady`/,
+      /PR, branch, head, approval base \(`base`\), and `stackReady`/,
     );
     assert.match(startup, /`dispatch.base` branch\/SHA/);
     assert.match(
@@ -78,24 +78,44 @@ for (const path of paths) {
     );
   });
 
-  test(`${path}: a moved prerequisite requires renewed eligibility`, () => {
+  test(`${path}: a met edge still requires evidence of a merge, deployment, or apply when required`, () => {
     const startup = section(rendered.get(path), 'Startup checklist');
-    assert.match(startup, /confirm its current remote head before claiming/);
     assert.match(
       startup,
-      /Reuse approval and checks only for the same verified head/,
+      /`met: true` satisfies the blocked-by edge in the tracker/,
     );
     assert.match(
       startup,
-      /head moved, refresh the PR's open\/ready state, checks, approval pair, and ancestry/,
+      /If delivery requires a merge, deployment, or infrastructure apply, verify that outcome separately before passing Gate/,
+    );
+  });
+
+  test(`${path}: a same-head prerequisite still needs current eligibility evidence`, () => {
+    const startup = section(rendered.get(path), 'Startup checklist');
+    assert.match(
+      startup,
+      /Before claiming, confirm the remote head matches the current PR head and verify the PR is open and ready for review, its checks pass, and its approval record covers that head/,
     );
     assert.match(
       startup,
-      /Confirm the new eligible base with the dispatcher or return BLOCKED/,
+      /Verify these facts even if the head SHA matches the assignment/,
+    );
+    assert.match(startup, /Return BLOCKED if the prerequisite fails Gate/);
+  });
+
+  test(`${path}: a moved prerequisite requires renewed ancestry and base confirmation`, () => {
+    const startup = section(rendered.get(path), 'Startup checklist');
+    assert.match(
+      startup,
+      /Reuse verified ancestry for an unchanged approval pair and verify ancestry again if either SHA in the pair changed/,
     );
     assert.match(
       startup,
-      /supplied SHA alone does not prove stacking eligibility/,
+      /If the prerequisite head moved, confirm the new eligible base with the dispatcher/,
+    );
+    assert.match(
+      startup,
+      /Return BLOCKED.*cannot confirm the new eligible base/,
     );
     assert.match(startup, /after a delay or intervening delivery/);
   });
