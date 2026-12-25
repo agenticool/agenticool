@@ -24,7 +24,7 @@ After `git fetch origin` and before any `git worktree add` or `git switch`, run 
 
 Use the clean owned worktree the Agent tool provides and run `git switch -c <branch> <base-SHA>` there. In the main thread without a tool-provided worktree, run `git worktree add -b <branch> <path> <base-SHA>` at the location selected by `.agents/worktree-isolation.md`. Run every later command from that worktree, never in the human checkout.
 
-Run `npm ci` inside the worktree when the checks need Node dependencies. Rework uses a detached worktree instead, as [Rework](#rework) describes.
+Follow the shared software-installation permission rule for every setup command, including `npx` commands that can fetch missing packages. Check for installed tools first and use them without fetching. When the checks need Node dependencies, obtain explicit permission for installing them in this worktree before running `npm ci`, unless that specific install is already authorized. Rework uses a detached worktree instead, as [Rework](#rework) describes.
 
 ## Claim
 
