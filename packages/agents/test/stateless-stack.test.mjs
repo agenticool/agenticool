@@ -138,7 +138,7 @@ for (const [index, path] of inBoth(
         printf '%s\\n' "$*" >> "$api_calls"
         case "$*" in
           'api --hostname github.com repos/octo-user/widgets/pulls/10 --jq '*)
-            printf 'closed\\ttrue\\tocto-user/widgets\\tagent/97-first\\t%s\\tocto-user/widgets\\tmain\\t%s\\n' "$merged_head" "$merged_commit"
+            printf 'closed\\ttrue\\tocto-user/widgets\\tagent/97-first\\t%s\\tocto-user/widgets\\t%s\\t%s\\n' "$merged_head" "$merged_base" "$merged_commit"
             ;;
           'api --hostname github.com repos/octo-user/widgets/pulls/20 --jq '*)
             printf 'open\\tocto-user/widgets\\tagent/97-second\\t%s\\tocto-user/widgets\\t%s\\n' "$(cat "$pr_head")" "$(cat "$pr_base")"
@@ -247,6 +247,9 @@ for (const [index, path] of inBoth(
         new_parent: nextTrunk,
         merged_pr: '10',
         merged_head: lower,
+        merged_base: 'main',
+        merged_base_ref: trunk,
+        trunk_sha: nextTrunk,
         merge_commit: nextTrunk,
         merged_commit: nextTrunk,
       };
@@ -269,6 +272,57 @@ for (const [index, path] of inBoth(
           .stderr,
         /Merged PR #10 verification failed/,
       );
+
+      // A PR can merge into an intermediate base that later reaches trunk.
+      const intermediateMerge = git(
+        syncer,
+        'commit-tree',
+        `${lower}^{tree}`,
+        '-p',
+        original,
+        '-p',
+        lower,
+        '-m',
+        'Merge into stack base',
+      );
+      const trunkMerge = git(
+        syncer,
+        'commit-tree',
+        `${nextTrunk}^{tree}`,
+        '-p',
+        nextTrunk,
+        '-p',
+        intermediateMerge,
+        '-m',
+        'Merge stack base into trunk',
+      );
+      const nestedMerge = {
+        ...syncInputs,
+        merged_base: 'agent/97-base',
+        merged_base_ref: 'refs/heads/agent/97-base',
+        merge_commit: intermediateMerge,
+        merged_commit: intermediateMerge,
+        new_parent: trunkMerge,
+        trunk_sha: trunkMerge,
+      };
+      ok(
+        `verify_merged_anchor
+${rebase}`,
+        nestedMerge,
+      );
+      assert.equal(git(syncer, 'rev-parse', 'HEAD^'), trunkMerge);
+      assert.equal(git(syncer, 'show', 'HEAD:upper.txt'), 'upper.txt');
+      assert.match(
+        run('verify_merged_anchor', { ...nestedMerge, merged_base_ref: trunk })
+          .stderr,
+        /Merged PR #10 verification failed/,
+      );
+      assert.equal(
+        run('verify_merged_anchor', { ...nestedMerge, trunk_sha: nextTrunk })
+          .status,
+        1,
+      );
+      git(syncer, 'switch', '--detach', nextTrunk);
 
       // Sync uses the merged PR's retained head as the boundary.
       ok(
