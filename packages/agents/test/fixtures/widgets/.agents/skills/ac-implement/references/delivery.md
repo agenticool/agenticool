@@ -9,8 +9,18 @@ The assignment from implement's Dispatch supplies the target, trunk and base SHA
 ## Read
 
 - When the loaded `AGENTS.md` may come from a stale checkout, follow `git show origin/main:AGENTS.md` instead.
-- Read what the inputs did not supply through REST: `gh api repos/octo-user/widgets/issues/<N>` for the body, plus `/comments`, `/parent` (404 when there is none), `/dependencies/blocked_by`, and `/sub_issues`. An issue with native sub-issues is a container: follow [queue.md](queue.md) instead, or return `BLOCKED: container` when you are an isolated implementer.
+- Use the startup checklist below before making tracker reads. Retrieve missing or stale facts through REST: `gh api repos/octo-user/widgets/issues/<N>` for the body, `/comments` for accepted decisions and claims, `/parent` (404 when there is none), `/dependencies/blocked_by`, and `/sub_issues` for relationships. An issue with native sub-issues is a container: follow [queue.md](queue.md) instead, or return `BLOCKED: container` when you are an isolated implementer.
 - Open `AGENTS.md` only when the loaded instructions lack a check command or rule you need, or when the task changes them. Read `.github/pull_request_template.md` when you open the PR.
+
+## Startup checklist
+
+Use the existing assignment, ledger line, and `dispatch` metadata as evidence. An explicit `none` or empty list is a supplied fact. An omitted field is unknown.
+
+- Reuse supplied acceptance criteria and accepted decisions when complete and current. Read the issue body or relevant comments for anything missing, ambiguous, or changed since intake. A `ready` ledger row alone supplies neither criteria nor decisions.
+- Reuse explicit parent and sub-issue relationships from intake, including a verified leaf classification. `dispatch.dependencies` supplies the blocked-by edges; `dispatch.prerequisites` supplies each blocker's `met` status and, for an unmerged prerequisite, its PR, branch, head, approval base (`base`), and `stackReady` eligibility. These satisfy the corresponding relationship and prerequisite reads when current. Do not infer missing relationships or prerequisite evidence from a bare `ready` label.
+- Reuse the actual `dispatch.base` branch/SHA and verified prerequisite SHAs when they agree with the assignment. For an unmerged prerequisite, confirm its current remote head before claiming. Reuse approval and checks only for the same verified head and qualifying approval base. If the head moved, refresh the PR's open/ready state, checks, approval pair, and ancestry evidence under Gate. Confirm the new eligible base with the dispatcher or return BLOCKED. A supplied SHA alone does not prove stacking eligibility or required merged, deployed, or applied behavior.
+- Reuse supplied claim, PR, branch, ownership, and `Owned by other running leaves:` facts for the one Claim check when current. Refresh the affected mutable ownership, eligibility, or refs before claiming when resuming, after a delay or intervening delivery, or when new evidence suggests a change. Check the local worktree registry as Worktree requires. A fresh competing claim or overlapping ownership blocks delivery.
+- Retrieve only missing or stale facts when the handoff is incomplete. Resolve inconsistent facts against their current source before using them. If required evidence is inaccessible or the conflict remains unresolved, return BLOCKED. Run Gate with the reconciled facts; incomplete, stale, or inconsistent inputs never waive it.
 
 ## Gate
 
@@ -30,7 +40,7 @@ Register the verified owned worktree with `npx agenticool-dispatch worktree regi
 
 ## Claim
 
-Reuse current metadata and verified prerequisites from issue intake or the queue. For a small fix, the issue criteria, a brief approach, and planned checks are enough. Check once for existing claims, PRs, and branches; an existing claim owned by this delivery stands on resume or rework. Post one useful claim comment (agent, branch, worktree, approach, likely files, planned checks, effort/rule/evidence/reason, and the machine-readable `claim` and `effort` records in [queue.md](queue.md)) with `gh api repos/octo-user/widgets/issues/<N>/comments -F body=@<file>`. Do not add status-only comments or repeat the claim. Assign the issue to the authenticated account: read its login with `gh api user --jq .login`, then `gh api repos/octo-user/widgets/issues/<N>/assignees -f 'assignees[]=<login>'`.
+Reuse current metadata and verified prerequisites from intake or the queue as the [Startup checklist](#startup-checklist) directs for the one check of existing claims, PRs, and branches. For a small fix, the issue criteria, a brief approach, and planned checks are enough. An existing claim owned by this delivery stands on resume or rework. Post one useful claim comment (agent, branch, worktree, approach, likely files, planned checks, effort/rule/evidence/reason, and the machine-readable `claim` and `effort` records in [queue.md](queue.md)) with `gh api repos/octo-user/widgets/issues/<N>/comments -F body=@<file>`. Do not add status-only comments or repeat the claim. Assign the issue to the authenticated account: read its login with `gh api user --jq .login`, then `gh api repos/octo-user/widgets/issues/<N>/assignees -f 'assignees[]=<login>'`.
 
 ## Build
 
