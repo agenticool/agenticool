@@ -1,7 +1,7 @@
 ---
 name: ac-stack
 description: Build or adopt stacked Widgets branches, stack on an unmerged prerequisite PR, link existing PRs, cascade rebases, and sync after a merge. Run directly in the delivery worktree or explicitly delegate a stateless operation to ac-stacker. Use when a Widgets delivery in octo-user/widgets splits a leaf into stacked layers, builds on another issue's open PR, or must rebase a stack after its base moved or merged. Never creates PRs or merges.
-argument-hint: '[delegate] <build|inspect|adopt|link|cascade|rebase|sync> [branches | PR URLs]'
+argument-hint: <build|adopt|link|cascade|sync> OR delegate <build|inspect|link|rebase|sync> [branches | PR URLs]
 ---
 <!-- Generated from @agenticool/agents/sources/workflows/ac-stack.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`. -->
 
@@ -23,9 +23,15 @@ Lend write authority for just the named targets to one stacker. While it has aut
 
 Spawn with the Agent tool using `subagent_type: ac-stacker`, the resolved `model` and `effort`, and separate worktree isolation.
 
-On `Write authority: released`, verify that the stacker has stopped and check the live refs and PR bases against its report. Keep the delivery worktree detached while reconciling local refs. After checking the registry again, use `git update-ref --no-deref <owned full ref> <verified result SHA> <recorded local SHA>` for an unchanged local ref that needs updating, or an all-zero old SHA for verified absence. A failed comparison or an unexpected remote head blocks resumption. Never replace an unpublished local commit unless the handoff included it and the final result accounts for it. Acknowledge the return, record the fresh expected remote heads, and only then resume work. Relay the result and its `Requested settings:` line verbatim.
+On `Write authority: released`, verify that the stacker has stopped. Read all live refs and PR bases and reconcile them against the original packet and the report of completed mutations. Check that completed writes match their reported results and untouched refs and bases match the original expectations. A mismatch, a failed or uncertain mutation with unaccounted-for effects, or an unexpected remote head blocks resumption. Perform these checks for the whole operation before changing any local ref.
 
-If the agent stops without a report, first confirm that it is terminated. Keep authority suspended if you cannot confirm that. Inspect its worktree read-only when available. Reconstruct the current chain from GitHub PR bases, expected and actual Git SHAs, and the original packet. Report partial changes and stop on an unaccounted-for head or base. Resume from a new verified packet only after accounting for every mutation. Leave the stacker's worktree and any conflict state intact.
+Keep the delivery worktree detached while reconciling local refs. For each written branch, confirm it still belongs to you and that no worktree holds it. Set `branch_ref` to the owned full ref, `returned_head` to the verified remote result, and `recorded_local` to the previous local SHA or an all-zero SHA for verified absence. Use the command below. A failed comparison blocks resumption. Retain and report any local refs already reconciled. Never replace an unpublished local commit unless the handoff included it and the final result accounts for it. Acknowledge the return, record the fresh expected remote heads, and only then resume work. Relay the result and its `Requested settings:` line verbatim.
+
+```bash
+git update-ref --no-deref "$branch_ref" "$returned_head" "$recorded_local"
+```
+
+If the agent stops without a report, first confirm that it is terminated. Keep authority suspended if you cannot confirm that. Inspect its worktree read-only when available. Reconstruct the current chain from GitHub PR bases, expected and actual Git SHAs, and the original packet. Compare known outputs to the actual refs and review a range diff for any recovered detached commit before treating it as the result. Report partial changes and stop on an unaccounted-for head or base. Resume from a new verified packet only after accounting for every mutation. Leave the stacker's worktree and any conflict state intact.
 
 ## Check the extension
 
