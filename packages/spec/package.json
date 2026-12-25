@@ -1,6 +1,6 @@
 {
   "name": "@agenticool/spec",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Parse a specification written to the spec-slicing format, check its pre-flight rules, render every issue body offline, and file the confirmed plan as linked GitHub issues with resumable state.",
   "license": "MIT",
   "type": "module",
@@ -32,6 +32,6 @@
     "provenance": true
   },
   "dependencies": {
-    "@agenticool/core": "^0.1.1"
+    "@agenticool/core": "^0.2.0"
   }
 }

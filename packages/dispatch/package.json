@@ -1,6 +1,6 @@
 {
   "name": "@agenticool/dispatch",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Read the delivery queue for an issue tree (order, claims, effort, independence groups, stacking) and print canonical branch names.",
   "license": "MIT",
   "type": "module",
@@ -18,7 +18,7 @@
     "node": ">=24.2"
   },
   "dependencies": {
-    "@agenticool/core": "^0.1.1"
+    "@agenticool/core": "^0.2.0"
   },
   "repository": {
     "type": "git",
