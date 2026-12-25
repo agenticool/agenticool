@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 import { CliHelp, failureMessage } from '@agenticool/core';
-import { runBranchName, runContainers, runQueue } from '../src/index.mjs';
+import {
+  runBranchName,
+  runContainers,
+  runQueue,
+  runWorktree,
+} from '../src/index.mjs';
 
 const USAGE = `Usage: agenticool-dispatch <command> [options]
 
 Commands:
+  worktree <create|register|handoff|cleanup> [options]
+      Register owned worktrees and clean up verified PR handoffs
   queue <issue> [--next] [--resume <issue>] [--actor <delivery-agent>]
       Print the delivery ledger for an issue tree
   containers <issue> | --sweep [--repo <owner/repo>]
@@ -16,7 +23,8 @@ Run agenticool-dispatch <command> --help for its options.`;
 
 const [command, ...argv] = process.argv.slice(2);
 try {
-  if (command === 'queue') {
+  if (command === 'worktree') console.log(runWorktree(argv));
+  else if (command === 'queue') {
     const { lines, errors } = runQueue(argv);
     for (const line of lines) console.log(line);
     for (const error of errors) console.error(error);

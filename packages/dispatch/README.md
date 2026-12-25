@@ -76,3 +76,15 @@ The repository whose issues, pull requests, and branches `queue` and `branch-nam
 | `implementationEffort` | Optional effort rubric for recorded decisions; defaults to the one that ships in `@agenticool/core` |
 
 Priority and size come from `priority: P#` and `size: XS|S|M|L` labels.
+
+## Optional worktree cleanup
+
+Cleanup is off unless the person runs `git config --local agenticool.worktreeCleanup true` in this clone. Do not enable it automatically.
+
+- `worktree create <path> <branch> <base> --owner <id>` creates and registers an Agenticool-owned linked worktree.
+- `worktree register <path> --owner <id> --received-from <claude|codex>` registers a tool-provided worktree after the delivery owner verifies ownership. Never register a human checkout or another delivery’s worktree.
+- Both return a run ID and canonical path, Git identity, and owner. Records live in the clone’s common Git directory, under `agenticool-worktrees/`.
+- After the worker stops and the dispatcher records READY FOR REVIEW, `worktree handoff <run> --pr <url> --branch <branch> --head <sha> [--keep]` releases its active registration. Failed and interrupted deliveries retain their registration.
+- From outside the worktree, `worktree cleanup <run> [--keep] [--dry-run]` verifies ownership, clean files, the ready PR’s current head, and local HEAD before calling `git worktree remove` without force. The branch stays. Ignored files are preserved except the explicit disposable root `node_modules/` tree.
+
+Each command takes a clone-wide filesystem lock. Concurrent calls skip safely; repeated successful cleanup reports `Already removed`. Interrupted operations leave the lock for inspection and preserve remaining data. The dispatcher reports skip reasons. A per-delivery `keep-worktree` request sets the handoff’s keep option.

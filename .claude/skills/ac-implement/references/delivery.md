@@ -26,6 +26,8 @@ Use the clean owned worktree the Agent tool provides and run `git switch -c <bra
 
 Follow the shared software-installation permission rule for every setup command, including `npx` commands that can fetch missing packages. Check for installed tools first and use them without fetching. When the checks need Node dependencies, obtain explicit permission for installing them in this worktree before running `npm ci`, unless that specific install is already authorized. Rework uses a detached worktree instead, as [Rework](#rework) describes.
 
+Register the verified owned worktree with `npx agenticool-dispatch worktree register <path> --owner <delivery-agent> --received-from <claude|codex>` before coding, including rework. For a fallback created through `worktree create <path> <branch> <base-SHA> --owner <delivery-agent>`, reuse its returned registration. Save the returned run ID in the claim and fixed result. Registration is required even when cleanup is off. A directory name never establishes ownership.
+
 ## Claim
 
 Reuse current metadata and verified prerequisites from issue intake or the queue. For a small fix, the issue criteria, a brief approach, and planned checks are enough. Check once for existing claims, PRs, and branches; an existing claim owned by this delivery stands on resume or rework. Post one useful claim comment (agent, branch, worktree, approach, likely files, planned checks, effort/rule/evidence/reason, and the machine-readable `claim` and `effort` records in [queue.md](queue.md)) with `gh api repos/agenticool/agenticool/issues/<N>/comments -F body=@<file>`. Do not add status-only comments or repeat the claim. Assign the issue to the authenticated account: read its login with `gh api user --jq .login`, then `gh api repos/agenticool/agenticool/issues/<N>/assignees -f 'assignees[]=<login>'`.
@@ -72,6 +74,8 @@ Never: merge, enable auto-merge, deploy, apply infrastructure, change repository
 
 ## Result
 
+After a successful ready-for-review handoff, report the run ID, PR URL, branch, and pushed head SHA. The dispatcher records and releases the registration only after the implementer has finished. Failed, blocked, and interrupted deliveries keep their active registration for resume. Honor a per-delivery `keep-worktree` request by reporting `Keep worktree: true`. Inline delivery leaves its worktree before recording handoff and running cleanup from outside it.
+
 Return READY FOR REVIEW or BLOCKED with these fixed fields and no narrative. Details go in the PR body. Retain every requested settings line in spawn order.
 
 ```text
@@ -80,6 +84,8 @@ Issue: #N
 PR: <URL or none>
 Branch: <name>
 Worktree: <path>
+Worktree run: <run ID>
+Keep worktree: <true|false>
 Base: <branch> <SHA>
 Head: <SHA>
 Stack: <id or none>
