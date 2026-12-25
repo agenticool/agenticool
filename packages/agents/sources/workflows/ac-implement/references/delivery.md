@@ -29,7 +29,7 @@ Use the clean owned worktree the Agent tool provides and run `git switch -c <bra
 Use the actual clean owned checkout provided by Codex CLI (`codex --worktree`, `codex exec --worktree`, or `/worktree`), respecting its default or configured root as `.agents/worktree-isolation.md` describes. Run `git switch -c <branch> <base-SHA>` there after verifying ownership, cleanliness, and branch conflicts. When the runner cannot provision one, run `git worktree add -b <branch> <path> <base-SHA>` at an isolated writable fallback location selected by that procedure. Every later command runs with `exec_command.workdir` set to that worktree. Use default permissions first; escalate only after an observed sandbox denial.
 <!-- /codex-only -->
 
-Run `npm ci` inside the worktree when the checks need Node dependencies. Rework uses a detached worktree instead, as [Rework](#rework) describes.
+Follow the shared software-installation permission rule for every setup command, including `npx` commands that can fetch missing packages. Check for installed tools first and use them without fetching. When the checks need Node dependencies, obtain explicit permission for installing them in this worktree before running `npm ci`, unless that specific install is already authorized. Rework uses a detached worktree instead, as [Rework](#rework) describes.
 
 ## Claim
 

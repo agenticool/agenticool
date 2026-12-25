@@ -22,7 +22,7 @@ test('worktree isolation accepts verified tool checkouts and preserves delivery 
     'Never add, remove, prune, move, or edit a worktree you do not own',
     'Leave existing worktrees in place',
     "stop and report that worktree's path",
-    "Install each worktree's own `node_modules` with `npm ci`",
+    "install each worktree's own `node_modules` with `npm ci`",
     'Never share or symlink dependency installs',
     'changes you did not make, stop and report',
   ])
