@@ -85,7 +85,7 @@ Repository-only sources always live in `.agents/local/roles` and `.agents/local/
 | `sources/issue-creation.md` | Tool-agnostic issue drafting adapter, read by the issue filing skills; points to the classification and filing owners |
 | `sources/independence-groups.md` | Shared independence group definition and record format, read by the triager and the implement skill, and by the filing skills only when the triager returns groups |
 
-The shipped roles are `ac-code-reviewer`, `ac-implementer`, `ac-issue-triager`, and `ac-security-reviewer`. The shipped skills are `ac-agent-config`, `ac-create-github-issue`, `ac-implement`, `ac-plain-language`, `ac-review-code`, `ac-review-security`, `ac-spec-to-issues`, and `ac-stack`.
+The shipped roles are `ac-code-reviewer`, `ac-implementer`, `ac-issue-triager`, and `ac-security-reviewer`. The shipped skills are `ac-agent-config`, `ac-create-github-issue`, `ac-implement`, `ac-migrate`, `ac-plain-language`, `ac-review-code`, `ac-review-security`, `ac-spec-to-issues`, and `ac-stack`.
 
 ### Source syntax
 
@@ -136,7 +136,9 @@ Lines outside a marked block are the repository's own, and `sync` never changes 
 
 `init` refuses an existing `CLAUDE.md`, `AGENTS.md`, `opencode.json`, or `AGENTICOOL.md` and names the conflicting file. It writes nothing on that refusal.
 
-For an existing installation, keep `.agents/policy.json` and repository-owned instructions. Remove the old agenticool sections from `AGENTS.md`, including their `<!-- agenticool-agents sync: begin <name> -->` and end markers. Run `npx agenticool-agents generate` and `npx agenticool-agents sync`. Sync creates the shared `AGENTICOOL.md` and adds missing pointers to the tool files. Move any handwritten rules from an existing `AGENTICOOL.md` to `AGENTS.md` before syncing because sync owns `AGENTICOOL.md` whole. Run `npx agenticool-agents check` and commit the output.
+Use `/ac-migrate` in Claude Code or `$ac-migrate` in Codex. If the skill is not generated yet, ask the agent to read `node_modules/@agenticool/agents/sources/workflows/ac-migrate.md` and follow it directly before running generate or sync. The skill works in an isolated branch, inventories root, nested, local, and imported instructions, and asks which rule wins for every conflict before editing. It preserves repository-specific rules below pointers in their original scope and removes only passages covered by the prospective `AGENTICOOL.md`. A marker alone does not establish coverage.
+
+The skill keeps an existing policy or creates a minimal `.agents/policy.json`, then runs `npx agenticool-agents generate`, `npx agenticool-agents sync`, and `npx agenticool-agents check`. It creates missing root tool files and adds relative pointers to nested instructions. The pull request lists moved and retained rules, every covered removal, explicit conflict decisions, and validation results. Private local rules stay untracked and are reported by path and count.
 
 ### Browser MCP servers
 
@@ -184,7 +186,7 @@ A skill cannot change the session model in either tool, so inline work runs at w
 | Issue triage (when filing needs it) | `.claude/agents/ac-issue-triager.md` (`Read, Grep, Glob, Bash`) | `.codex/agents/ac-issue-triager.toml` (`:read-only`) | same source |
 | Code review | `ac-code-reviewer` (`Bash, Read, Grep, Glob`, `isolation: worktree`) | `ac-code-reviewer` (`:read-only`) | same source; routing tests |
 | Security review | `ac-security-reviewer` (adds `WebFetch, WebSearch`) | `ac-security-reviewer` (`:read-only`) | same source; routing tests |
-| Entry points | `/ac-implement`, `/ac-stack`, `/ac-review-code`, `/ac-review-security`, `/ac-plain-language`, `/ac-agent-config` | `$ac-implement`, `$ac-stack`, `$ac-review-code`, `$ac-review-security`, `$ac-plain-language`, `$ac-agent-config` | same source; manifests generated |
+| Entry points | `/ac-implement`, `/ac-stack`, `/ac-review-code`, `/ac-review-security`, `/ac-plain-language`, `/ac-agent-config`, `/ac-migrate` | `$ac-implement`, `$ac-stack`, `$ac-review-code`, `$ac-review-security`, `$ac-plain-language`, `$ac-agent-config`, `$ac-migrate` | same source; manifests generated |
 | Policy resolution | `npx agenticool-agents resolve --tool claude ...` | `... --tool codex ...` | `@agenticool/core` tests |
 
 "Same source" means the Claude and Codex files are rendered from one Markdown file; only the tool-only blocks differ (how to spawn, how to load a skill, how the worktree is created, and the Claude reviewer's optional detached checkout). The package tests render every role, workflow, and Markdown reference for both tools against a fixture consumer and require every shared line in both renderings. The routing tests also check behavior: each source names the same agents, skills, and references in both tools; `ac-implement` dispatches a leaf and rework to an implementer by default and runs the read-only queue for containers; the queue stays sequential unless a person asks for parallel delivery; the delivery owner loads `ac-stack` itself; the pre-PR review stays mandatory on its paths; issue filing classifies inline unless it needs independent judgment; and only the four shipped roles resolve and generate, so no generated file names an `orchestrator` or `stack-manager` agent.

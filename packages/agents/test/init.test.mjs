@@ -71,6 +71,7 @@ test('init refuses each existing instruction file without writing anything', () 
     });
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(`${path} already exists`));
+    assert.match(result.stderr, /ac-migrate skill/);
     assert.match(result.stderr, /migration guide/);
     assert.deepEqual(readdirSync(base), before);
     assert.equal(readFileSync(join(base, path), 'utf8'), 'own content');
@@ -95,6 +96,7 @@ test('init refuses dangling instruction symlinks before creating any outputs', (
     });
     assert.equal(result.status, 1);
     assert.ok(result.stderr.includes(`${path} already exists`));
+    assert.match(result.stderr, /ac-migrate skill/);
     assert.match(result.stderr, /migration guide/);
     assert.deepEqual(readdirSync(base), before);
     assert.equal(readlinkSync(join(base, path)), target);
