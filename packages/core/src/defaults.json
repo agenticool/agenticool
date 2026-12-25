@@ -34,6 +34,17 @@
         "effort": "medium"
       }
     },
+    "stacking": {
+      "summary": "One stateless stack operation with explicit branch and PR authority",
+      "claude": {
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "codex": {
+        "model": "latest:sol",
+        "effort": "medium"
+      }
+    },
     "code-review": {
       "summary": "Read-only review against acceptance criteria and exact SHAs",
       "claude": {
@@ -61,7 +72,8 @@
     "ac-issue-triager": "issue-triage",
     "ac-implementer": "implementation",
     "ac-code-reviewer": "code-review",
-    "ac-security-reviewer": "security-review"
+    "ac-security-reviewer": "security-review",
+    "ac-stacker": "stacking"
   },
   "supported": {
     "claude": {
