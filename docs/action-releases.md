@@ -4,6 +4,8 @@ The `Release: standalone actions` workflow exports stable package releases from 
 
 The workflow checks out the release tag, installs its locked dependencies, and runs `npm run action:build`. Each target has a root `action.yml`, bundled `dist/`, README, and license. Freshness also includes its source templates and package metadata, which its generator reads at runtime. Existing monorepo action paths and consumers remain usable before and after an export.
 
+The freshness manifest contains only the module type and agents version. Release Please updates that version with the agents package through its configured JSON extra file. Dependency version changes stay in the workspace manifests and lockfile; `npm run action:check` compares the runtime metadata, bundle, and resources exactly.
+
 ## Activation and credentials
 
 Exports run only when the monorepo variable `ACTION_EXPORT_ENABLED` is `true`. Before activating, create the two target repositories and install a GitHub App on only those repositories with Contents read/write permission. Set its ID as the monorepo variable `ACTION_EXPORT_APP_ID` and its private key as the secret `ACTION_EXPORT_APP_PRIVATE_KEY`. The workflow requests an installation token for only the selected target repository. The monorepo `GITHUB_TOKEN` has only Contents read permission and is never used to push exports. Missing credentials or an inaccessible target fail the activated job.

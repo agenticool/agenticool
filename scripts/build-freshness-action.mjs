@@ -37,7 +37,15 @@ for (const directory of ['sources', 'templates'])
       const source = `${path.parentPath}/${path.name}`;
       copy(source, source.replace('packages/agents', 'freshness'));
     }
-copy('packages/agents/package.json', 'freshness/package.json');
+const { version } = JSON.parse(
+  readFileSync('packages/agents/package.json', 'utf8'),
+);
+outputs.push({
+  path: 'freshness/package.json',
+  contents: Buffer.from(
+    `${JSON.stringify({ type: 'module', version }, null, 2)}\n`,
+  ),
+});
 const expected = new Set(outputs.map((output) => resolve(output.path)));
 for (const directory of [
   'freshness/dist',
