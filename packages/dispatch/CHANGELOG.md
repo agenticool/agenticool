@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/agenticool/agenticool/compare/dispatch-v0.2.0...dispatch-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* **dispatch:** add opt-in delivery worktree cleanup ([#117](https://github.com/agenticool/agenticool/issues/117)) ([449f29c](https://github.com/agenticool/agenticool/commit/449f29c2a7dad913708a2d7fb4f74e380e97a293))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.2.0 to ^0.3.0
+
 ## [0.2.0](https://github.com/agenticool/agenticool/compare/dispatch-v0.1.1...dispatch-v0.2.0) (2026-12-25)
 
 

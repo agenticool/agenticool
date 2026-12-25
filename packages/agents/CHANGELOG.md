@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0](https://github.com/agenticool/agenticool/compare/agents-v0.2.0...agents-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* **agents:** add instruction migration skill ([#108](https://github.com/agenticool/agenticool/issues/108)) ([1e8f5fe](https://github.com/agenticool/agenticool/commit/1e8f5fe4535cf9f1efb902971c29ed9cce5c80db))
+* **agents:** follow rolling runtime model defaults ([#110](https://github.com/agenticool/agenticool/issues/110)) ([ec58665](https://github.com/agenticool/agenticool/commit/ec58665688f63fc0a36cb6a56576de611f557727))
+* **dispatch:** add opt-in delivery worktree cleanup ([#117](https://github.com/agenticool/agenticool/issues/117)) ([449f29c](https://github.com/agenticool/agenticool/commit/449f29c2a7dad913708a2d7fb4f74e380e97a293))
+
+
+### Bug Fixes
+
+* **agents:** bound review context and preserve report access ([#114](https://github.com/agenticool/agenticool/issues/114)) ([40b37fc](https://github.com/agenticool/agenticool/commit/40b37fc6e425b3fed218a83c599427c88abe5eb3))
+* **agents:** require consent before software installs ([#116](https://github.com/agenticool/agenticool/issues/116)) ([5d95419](https://github.com/agenticool/agenticool/commit/5d9541904d472c5c4916d8a69c15378a21a25fad))
+* **agents:** send grouping evidence to specification triage ([#115](https://github.com/agenticool/agenticool/issues/115)) ([68ec5db](https://github.com/agenticool/agenticool/commit/68ec5db20369ae5a242fcaeac95d03e07ec6d6f2))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.2.0 to ^0.3.0
+
 ## [0.2.0](https://github.com/agenticool/agenticool/compare/agents-v0.1.1...agents-v0.2.0) (2026-12-25)
 
 
