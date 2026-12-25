@@ -9,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 /** @param {string[]} argv @param {{base?: string, api?: (repo: string, number: string) => any}} options */
@@ -61,7 +61,7 @@ export function runWorktree(
       writeFileSync(recordPath(record.run), `${JSON.stringify(record)}\n`);
     /** @param {string} path */
     const identity = (path) => {
-      const dir = realpathSync(resolve(path));
+      const dir = realpathSync(resolve(base, path));
       const gitdir = realpathSync(
         execFileSync('git', ['-C', dir, 'rev-parse', '--absolute-git-dir'], {
           encoding: 'utf8',
@@ -155,7 +155,10 @@ export function runWorktree(
     if (record.active || !record.handoff)
       return skip('delivery is active or has no successful handoff');
     const inside = relative(record.path, realpathSync(base));
-    if (inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)))
+    if (
+      inside === '' ||
+      (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside))
+    )
       return skip('cleanup must run outside the worktree');
     if (!existsSync(record.path)) {
       if (!existsSync(record.gitdir)) {
@@ -181,13 +184,20 @@ export function runWorktree(
       }).trim();
     if (local(['status', '--porcelain', '--untracked-files=all']))
       return skip('worktree has modified or untracked files');
-    const ignored = local([
-      'ls-files',
-      '--others',
-      '--ignored',
-      '--exclude-standard',
-      '-z',
-    ])
+    const ignored = execFileSync(
+      'git',
+      [
+        '-C',
+        record.path,
+        'ls-files',
+        '--others',
+        '--ignored',
+        '--exclude-standard',
+        '--directory',
+        '-z',
+      ],
+      { encoding: 'utf8' },
+    )
       .split('\0')
       .filter(Boolean);
     if (ignored.some((path) => !path.startsWith('node_modules/')))

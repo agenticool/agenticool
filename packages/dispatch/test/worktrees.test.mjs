@@ -29,7 +29,10 @@ function fixture(t) {
   git('remote', 'add', 'origin', 'https://github.com/owner/repo.git');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
-  writeFileSync(join(repo, '.gitignore'), 'node_modules/\n.env\n');
+  writeFileSync(
+    join(repo, '.gitignore'),
+    'node_modules/\n.env\n node_modules/\n',
+  );
   git('add', '.');
   git('commit', '-m', 'initial');
   const head = git('rev-parse', 'HEAD');
@@ -184,5 +187,62 @@ test('disposable dependencies may be removed, missing paths are safe', (t) => {
   f.handoff(record.run);
   mkdirSync(join(f.path, 'node_modules'));
   writeFileSync(join(f.path, 'node_modules', 'cache'), 'cache');
+  assert.match(f.run('cleanup', record.run), /Removed/);
+});
+
+test('preserves ignored filenames with leading whitespace', (t) => {
+  const f = fixture(t);
+  f.git('config', '--local', 'agenticool.worktreeCleanup', 'true');
+  const record = f.register();
+  f.handoff(record.run);
+  mkdirSync(join(f.path, ' node_modules'));
+  const config = join(f.path, ' node_modules', 'config');
+  writeFileSync(config, 'keep');
+  assert.match(f.run('cleanup', record.run), /ignored files outside/);
+  assert.ok(existsSync(config));
+});
+
+test('cleanup stays outside descendants whose name starts with two dots', (t) => {
+  const f = fixture(t);
+  f.git('config', '--local', 'agenticool.worktreeCleanup', 'true');
+  const record = f.register();
+  f.handoff(record.run);
+  const base = join(f.path, '..scratch');
+  mkdirSync(base);
+  assert.match(
+    runWorktree(['cleanup', record.run], {
+      base,
+      api: () => {
+        throw new Error('Must skip before PR lookup');
+      },
+    }),
+    /outside the worktree/,
+  );
+  assert.ok(existsSync(f.path));
+});
+
+test('collapses disposable dependency listings larger than the process output buffer', (t) => {
+  const f = fixture(t);
+  f.git('config', '--local', 'agenticool.worktreeCleanup', 'true');
+  const record = f.register();
+  f.handoff(record.run);
+  const dependencies = join(f.path, 'node_modules');
+  mkdirSync(dependencies);
+  for (let i = 0; i < 9000; i++)
+    writeFileSync(join(dependencies, `${i}-${'x'.repeat(120)}`), 'cache');
+  const raw = execFileSync(
+    'git',
+    [
+      '-C',
+      f.path,
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '-z',
+    ],
+    { maxBuffer: 4 * 1024 * 1024 },
+  );
+  assert.ok(raw.length > 1024 * 1024);
   assert.match(f.run('cleanup', record.run), /Removed/);
 });
