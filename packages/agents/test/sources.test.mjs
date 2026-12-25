@@ -741,9 +741,32 @@ test('routine dispatch starts with the compact queue in both tools', () => {
     );
     assert.ok(
       lineWith(
+        deliver,
+        'Before dispatch',
+        '`dispatch.prerequisites`',
+        '`met` or `stackReady`',
+        '`resume` row',
+        'reopened blocker',
+      ),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        deliver,
+        'returned prerequisite fails that check',
+        'Use the full ledger to diagnose',
+        'select eligible work',
+      ),
+      path,
+    );
+    assert.ok(
+      lineWith(
         section(content, 'Parallel exception'),
         'explicit parallel request',
         'read the full ledger',
+        'the same selection order as `--next`',
+        'Resume eligible work first',
+        'earlier `owned elsewhere` claim',
         "script's parallel candidates",
       ),
       path,
