@@ -211,7 +211,8 @@ test('a container runs as a dependency queue in the owning thread', () => {
       lineWith(
         content,
         'Delivery is sequential by default',
-        'record its result',
+        'to one implementer',
+        'Record each result',
         'before you start the next leaf',
       ),
       `${path} must deliver one leaf at a time and record each result`,
@@ -708,6 +709,96 @@ test('evidence reuse retains complete relevant output and meaningful validation'
   }
 });
 
+test('routine dispatch starts with the compact queue in both tools', () => {
+  for (const path of IMPLEMENT) {
+    const target = section(rendered.get(path), 'Resolve the target');
+    assert.ok(
+      lineWith(
+        target,
+        'For sequential issue delivery, start with one fresh',
+        'npx agenticool-dispatch queue <issue> --next',
+        'metadata directly',
+      ),
+      path,
+    );
+    assert.ok(lineWith(target, 'queue <closing-issue>', 'in review'), path);
+  }
+  for (const path of QUEUE) {
+    const content = rendered.get(path);
+    const deliver = section(content, 'Deliver');
+    assert.ok(
+      lineWith(deliver, 'after each result and on resume', 'fresh `--next`'),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        deliver,
+        'owned elsewhere',
+        'report the claim',
+        'ask the person',
+      ),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        deliver,
+        'Before dispatch',
+        '`dispatch.prerequisites`',
+        '`met` or `stackReady`',
+        '`resume` row',
+        'reopened blocker',
+      ),
+      path,
+    );
+    assert.ok(
+      lineWith(
+        deliver,
+        'returned prerequisite fails that check',
+        'Use the full ledger to diagnose',
+        'select eligible work',
+      ),
+      path,
+    );
+    const parallel = section(content, 'Parallel exception');
+    assert.ok(
+      lineWith(
+        parallel,
+        'explicit parallel request',
+        'read the full ledger',
+        'the same selection order as `--next` to the remaining rows',
+        'Resume eligible work first',
+        'earlier `owned elsewhere` claim',
+      ),
+      path,
+    );
+    assert.match(
+      parallel,
+      /Among ready leaves, pair only the script's parallel candidates/,
+    );
+  }
+});
+
+test('parallel refresh excludes active assignments from selection and keeps their compatibility constraints', () => {
+  for (const path of QUEUE) {
+    const parallel = section(rendered.get(path), 'Parallel exception');
+    assert.ok(
+      lineWith(
+        parallel,
+        'On each refresh, exclude issue numbers assigned to workers still running in this delivery',
+        'from resume, ownership-decision, and ready selection',
+        'even if their rows say `owned elsewhere`',
+        'Keep those workers in the parallel compatibility checks',
+        'using the groups and ownership recorded for their assignments',
+      ),
+      path,
+    );
+    assert.match(
+      parallel,
+      /check the selected ready leaf against every running assignment/,
+    );
+  }
+});
+
 test('queue recomputes and main reads only fixed results until a blocker needs a person', () => {
   const files = rendered;
   for (const path of QUEUE) {
@@ -954,7 +1045,7 @@ test('delivery instructions persist later effort decisions and advance after a r
     assert.match(content, /"later":true/);
     assert.match(
       content,
-      /rerun the full ledger rather than blindly using `--next`/,
+      /After a recorded BLOCKED result and claim release, rerun the full ledger/,
     );
     assert.match(content, /saved fixed-result file outside tracked paths/);
   }
