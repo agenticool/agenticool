@@ -101,6 +101,72 @@ test('explicit repository pins and per-request overrides retain precedence', () 
   );
 });
 
+test('pattern-authorized Codex pins and overrides work without a family entry', () => {
+  const pinned = withDefaults({
+    capabilities: {
+      implementation: { codex: { model: 'gpt-6.2-sol', effort: 'medium' } },
+    },
+    supported: {
+      codex: {
+        modelIdPattern: '^gpt-[0-9.]+-sol$',
+        models: { 'gpt-6-sol': ['medium'] },
+      },
+    },
+  });
+  const pin = resolveDispatch(pinned, request, catalog());
+  assert.equal(pin.model, 'gpt-6.2-sol');
+  assert.equal(pin.source.model, 'policy');
+  const override = resolveDispatch(
+    pinned,
+    { ...request, model: 'gpt-6.10-sol' },
+    catalog(),
+  );
+  assert.equal(override.model, 'gpt-6.10-sol');
+  assert.equal(override.source.model, 'override');
+  assert.throws(
+    () => resolveDispatch(pinned, request, catalog([model('gpt-6-sol')])),
+    /No available Codex model/,
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(
+        pinned,
+        request,
+        catalog([model('gpt-6.2-sol', ['high'])]),
+      ),
+    /No available Codex model/,
+  );
+  assert.throws(
+    () => resolveDispatch(pinned, { ...request, effort: 'high' }, catalog()),
+    /Unsupported codex effort/,
+  );
+  assert.throws(
+    () =>
+      resolveDispatch(pinned, { ...request, model: 'gpt-7-astra' }, catalog()),
+    /Unsupported codex model/,
+  );
+});
+
+test('family restrictions take precedence over pattern authorization', () => {
+  const restricted = withDefaults({
+    supported: {
+      codex: {
+        modelIdPattern: '^gpt-[0-9.]+-sol$',
+        models: { 'gpt-6-sol': ['high'], 'latest:sol': ['medium'] },
+      },
+    },
+  });
+  assert.throws(
+    () =>
+      resolveDispatch(
+        restricted,
+        { ...request, model: 'gpt-6.2-sol', effort: 'high' },
+        catalog(),
+      ),
+    /Unsupported codex effort/,
+  );
+});
+
 test('repository support restrictions intersect runtime capabilities including overrides', () => {
   const restricted = withDefaults({
     supported: {

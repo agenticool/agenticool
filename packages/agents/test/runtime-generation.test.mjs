@@ -36,6 +36,21 @@ test('all Codex dispatchers require active-session evidence while inline advice 
     );
 });
 
+test('issue and specification workflows resolve concrete Codex startup models', () => {
+  const files = render(
+    consumer({ repository: 'octo/widgets', binding: { features: {} } }),
+  );
+  for (const workflow of ['ac-create-github-issue', 'ac-spec-to-issues']) {
+    const codex = String(files.get(`.agents/skills/${workflow}/SKILL.md`));
+    assert.match(codex, /--capability issue-creation --catalog <file>/);
+    assert.match(codex, /codex -m <concrete-model-id>/);
+    assert.match(
+      codex,
+      /Never pass a `latest:<family>` selector to `codex -m`/,
+    );
+  }
+});
+
 test('an existing concrete support map generates inherited rolling defaults after upgrade', () => {
   const files = render(
     consumer({

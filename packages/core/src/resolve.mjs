@@ -25,7 +25,8 @@ export function supportedEfforts(policy, tool, model) {
   if (supported.models[model]) return supported.models[model];
   if (tool === 'codex') {
     const family = model.match(/^gpt-\d+(?:\.\d+)*-([a-z]+)$/)?.[1];
-    if (family) return supported.models[`latest:${family}`] ?? null;
+    if (family && supported.models[`latest:${family}`])
+      return supported.models[`latest:${family}`];
     if (model.startsWith('latest:')) {
       const efforts = Object.entries(supported.models)
         .filter(
