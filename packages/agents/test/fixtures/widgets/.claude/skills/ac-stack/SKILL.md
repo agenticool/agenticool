@@ -1,19 +1,41 @@
 ---
 name: ac-stack
-description: Build or adopt stacked Widgets branches, stack on an unmerged prerequisite PR, link existing PRs into a native stack, cascade rebases, and sync after a merge with the gh stack extension, run by the delivery owner in its verified owned worktree. Use when a Widgets delivery in octo-user/widgets splits a leaf into stacked layers, builds on another issue's open PR, or must rebase a stack after its base moved or merged. Never creates PRs or merges.
-argument-hint: <build|adopt|link|cascade|sync> [branches | PR URLs]
+description: Build or adopt stacked Widgets branches, stack on an unmerged prerequisite PR, link existing PRs, cascade rebases, and sync after a merge. Run directly in the delivery worktree or explicitly delegate a stateless operation to ac-stacker. Use when a Widgets delivery in octo-user/widgets splits a leaf into stacked layers, builds on another issue's open PR, or must rebase a stack after its base moved or merged. Never creates PRs or merges.
+argument-hint: <build|adopt|link|cascade|sync> OR delegate <build|inspect|link|rebase|sync> [branches | PR URLs]
 ---
 <!-- Generated from @agenticool/agents/sources/workflows/ac-stack.md by agenticool-agents. Edit the source and run `npx agenticool-agents generate`. -->
 
 # Widgets stack
 
-You run this skill yourself, in the worktree you own for the delivery, and you perform every command here. Verify ownership under `.agents/worktree-isolation.md`, including for a tool-provided checkout created for this writer. No other agent runs it for you, and you never run it in a worktree you do not own. Read `.agents/worktree-isolation.md` first if you have not yet.
+You run this skill yourself, in the worktree you own for the delivery, and you perform every command here. Verify ownership under `.agents/worktree-isolation.md`, including for a tool-provided checkout created for this writer. When you run an operation yourself, you never run it in a worktree you do not own. Read `.agents/worktree-isolation.md` first if you have not yet.
 
 Authority: the delivery request covers building your own branches, pushing them, and linking their existing PRs into a native stack. It never covers merges, auto-merge, creating PRs (the delivery procedure opens them through REST), editing PR descriptions, or deleting branches or stacks.
 
+## Delegate a stateless operation
+
+An explicit `delegate` request lets the main thread that owns the affected branches dispatch `ac-stacker` for one operation. Use [the stateless procedure](references/stateless.md) for build, inspect, link, rebase, or sync. Skip the extension-backed steps below on this path. The owner keeps the issue claim and continues to own validation, review, and PR creation.
+
+Assemble the stateless packet from the verified claim or PR, Git and GitHub. Start from the current remote trunk SHA. For a write, record every affected local ref's full SHA or absence, the exact remote expectation, and any PR changes authorized for this operation. Confirm the delivery worktree is yours and clean, with no operation in progress. Detach your checkout at its current commit if it holds a target branch, and check the registry again. Stop if any target branch remains checked out in any worktree. A detached checkout preserves the local branch ref and work. An inspect-only packet lends no write authority and needs no handoff detach.
+
+Run `npx agenticool-agents resolve --tool <tool> --role ac-stacker` with the tool's required catalog and any explicit model or effort override. Use an installed executable and stop if settings cannot be resolved. Send its `Policy: tool=<tool> role=ac-stacker model=<model> effort=<effort> (model: <source>, effort: <source>)` with the packet.
+
+Lend write authority for just the named targets to one stacker. While it has authority, neither you nor another agent may check out or write those refs or change the delegated PRs. Wait for it to return. Resolve a dispatch failure before writing: a failed launch that created no agent leaves authority with you, while an uncertain launch requires confirming that the agent has stopped.
+
+Spawn with the Agent tool using `subagent_type: ac-stacker`, the resolved `model` and `effort`, and separate worktree isolation.
+
+On `Write authority: released`, verify that the stacker has stopped. Read all live refs and PR bases and reconcile them against the original packet and the report of completed mutations. Check that completed writes match their reported results and untouched refs and bases match the original expectations. A mismatch, a failed or uncertain mutation with unaccounted-for effects, or an unexpected remote head blocks resumption. Perform these checks for the whole operation before changing any local ref.
+
+Keep the delivery worktree detached while reconciling local refs. For each written branch, confirm it still belongs to you and that no worktree holds it. Set `branch_ref` to the owned full ref, `returned_head` to the verified remote result, and `recorded_local` to the previous local SHA or an all-zero SHA for verified absence. Use the command below. A failed comparison blocks resumption. Retain and report any local refs already reconciled. Never replace an unpublished local commit unless the handoff included it and the final result accounts for it. Acknowledge the return, record the fresh expected remote heads, and only then resume work. Relay the result and its `Requested settings:` line verbatim.
+
+```bash
+git update-ref --no-deref "$branch_ref" "$returned_head" "$recorded_local"
+```
+
+If the agent stops without a report, first confirm that it is terminated. Keep authority suspended if you cannot confirm that. Inspect its worktree read-only when available. Reconstruct the current chain from GitHub PR bases, expected and actual Git SHAs, and the original packet. Compare known outputs to the actual refs and review a range diff for any recovered detached commit before treating it as the result. Report partial changes and stop on an unaccounted-for head or base. Resume from a new verified packet only after accounting for every mutation. Leave the stacker's worktree and any conflict state intact.
+
 ## Check the extension
 
-Every operation here needs the `gh stack` extension (`github/gh-stack`), because each one starts with `gh stack view` and build, adopt, and link run `gh stack` commands. Before you build, adopt, link, cascade, or sync, run `gh stack --help >/dev/null`. A zero exit means the extension is installed; run the check once per delivery. A non-zero exit means it is missing, and you change nothing:
+Every extension-backed operation below needs the `gh stack` extension (`github/gh-stack`), because each one starts with `gh stack view` and build, adopt, and link run `gh stack` commands. Before you build, adopt, link, cascade, or sync, run `gh stack --help >/dev/null`. A zero exit means the extension is installed; run the check once per delivery. A non-zero exit means it is missing, and you change nothing:
 
 - In the main thread, stop and ask the person to run `! gh extension install github/gh-stack`. Installing an extension changes their workstation, so never run the install yourself. When they confirm, run the check again and continue only when it passes.
 - An isolated implementer returns `BLOCKED: gh stack not installed` with the output of `gh --version`. It keeps its claim, branch, and worktree, so the dispatcher can continue the same implementer after the install.
