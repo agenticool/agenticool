@@ -759,17 +759,42 @@ test('routine dispatch starts with the compact queue in both tools', () => {
       ),
       path,
     );
+    const parallel = section(content, 'Parallel exception');
     assert.ok(
       lineWith(
-        section(content, 'Parallel exception'),
+        parallel,
         'explicit parallel request',
         'read the full ledger',
-        'the same selection order as `--next`',
+        'the same selection order as `--next` to the remaining rows',
         'Resume eligible work first',
         'earlier `owned elsewhere` claim',
-        "script's parallel candidates",
       ),
       path,
+    );
+    assert.match(
+      parallel,
+      /Among ready leaves, pair only the script's parallel candidates/,
+    );
+  }
+});
+
+test('parallel refresh excludes active assignments from selection and keeps their compatibility constraints', () => {
+  for (const path of QUEUE) {
+    const parallel = section(rendered.get(path), 'Parallel exception');
+    assert.ok(
+      lineWith(
+        parallel,
+        'On each refresh, exclude issue numbers assigned to workers still running in this delivery',
+        'from resume, ownership-decision, and ready selection',
+        'even if their rows say `owned elsewhere`',
+        'Keep those workers in the parallel compatibility checks',
+        'using the groups and ownership recorded for their assignments',
+      ),
+      path,
+    );
+    assert.match(
+      parallel,
+      /check the selected ready leaf against every running assignment/,
     );
   }
 });
