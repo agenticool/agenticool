@@ -319,7 +319,10 @@ test('loading fills the model, effort, role, and rubric defaults, and a policy o
   assert.equal(DEFAULTS.roles['ac-implementer'], 'implementation');
   // The widgets policy's own capabilities win over the defaults.
   const loaded = loadPolicy(directory);
-  assert.deepEqual(loaded.capabilities, read('widgets').capabilities);
+  assert.deepEqual(loaded.capabilities, {
+    ...DEFAULTS.capabilities,
+    ...read('widgets').capabilities,
+  });
 });
 
 test('a removed delivery binding fails with repository ownership guidance', () => {
