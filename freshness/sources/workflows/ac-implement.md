@@ -13,10 +13,10 @@ You are the dispatcher in this thread. The implementer is the delivery owner: it
 
 ## Resolve the target
 
-1. Parse `#N`, an issue URL, or a PR URL in `{{repository}}`. Another repository is BLOCKED here. For a PR, read its number, branch, base/head, and closing issue through REST, and dispatch it with its closing leaf's ledger row even when that row says `in review`; never pick a different leaf with `--next`. The implementer reads the review findings.
+1. Parse `#N`, an issue URL, or a PR URL in `{{repository}}`. Another repository is BLOCKED here. For a PR, read its number, branch, base/head, and closing issue through REST. The implementer reads the review findings.
 2. Parse `inline`, `parallel`, `keep-worktree`, and overrides. Pass `keep-worktree` to the delivery owner when requested. `reviewer model <name>` and `reviewer effort <level>` target only ac-code-reviewer. Unprefixed `model <name>` or `effort <level>`, and `implementer` prefixes, target only ac-implementer. Preserve explicit constraints in every continuation and recovery handoff.
 3. Run `git fetch origin` and record the fresh `origin/main` SHA. Read the current procedures from trunk if the checkout may be stale.
-4. Run `npx agenticool-dispatch queue <issue>` and `--next` as [references/queue.md](references/queue.md) describes, for a single leaf or a container.
+4. For sequential issue delivery, start with one fresh `npx agenticool-dispatch queue <issue> --next` call. Use its returned row and `dispatch` metadata directly. Follow [references/queue.md](references/queue.md) for refreshes, diagnostic reads, and explicit parallel requests. For PR rework, run `npx agenticool-dispatch queue <closing-issue>` and dispatch the closing leaf's row even when it says `in review`.
 
 ## Pick the mode
 

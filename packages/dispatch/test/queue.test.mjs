@@ -259,6 +259,41 @@ test('--next resumes first and reports an earlier foreign claim instead of skipp
   assert.equal(nextLeaf([{ state: 'waiting' }]), undefined);
 });
 
+test('diagnostic fallback keeps an earlier foreign claim with an unmet prerequisite', () => {
+  const { rows } = queue(
+    {
+      comments: { 1: [claimed('external')], 3: [claimed()] },
+      deps: { 1: [99], 3: [99] },
+    },
+    { actor: 'delivery', worktrees: ['/repo/.codex/worktrees/one'] },
+  );
+
+  const resume = nextLeaf(rows);
+  assert.equal(resume.issue, 3);
+  assert.equal(resume.state, 'resume');
+  assert.equal(resume.prerequisites[0].met, false);
+  assert.equal(resume.prerequisites[0].stackReady, false);
+
+  const remaining = rows.filter(
+    (row) =>
+      row.state === 'owned elsewhere' ||
+      row.prerequisites.every(
+        (/** @type {{ met: boolean, stackReady: boolean }} */ prerequisite) =>
+          prerequisite.met || prerequisite.stackReady,
+      ),
+  );
+  assert.equal(
+    remaining.some((row) => row.issue === 2 && row.state === 'ready'),
+    true,
+  );
+  const decision = nextLeaf(remaining);
+  assert.equal(decision.issue, 1);
+  assert.equal(decision.state, 'owned elsewhere');
+  assert.equal(decision.claim.url, 'claim-url');
+  assert.equal(decision.prerequisites[0].met, false);
+  assert.equal(decision.prerequisites[0].stackReady, false);
+});
+
 test('stack readiness requires an open ready PR, passing checks, and exact approval pair', () => {
   const pr = pull(1);
   const good = [{ status: 'completed', conclusion: 'success' }];
