@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.1](https://github.com/agenticool/agenticool/compare/dispatch-v0.3.0...dispatch-v0.3.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **agents:** use compact queue output for sequential dispatch ([#120](https://github.com/agenticool/agenticool/issues/120)) ([7234d55](https://github.com/agenticool/agenticool/commit/7234d55aae38363ecfe59e965494bb809e9e4571))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.3.0 to ^0.4.0
+
 ## [0.3.0](https://github.com/agenticool/agenticool/compare/dispatch-v0.2.0...dispatch-v0.3.0) (2026-12-25)
 
 
