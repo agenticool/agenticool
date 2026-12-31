@@ -100,6 +100,22 @@ for (const path of paths) {
       startup,
       /Verify these facts even if the head SHA matches the assignment/,
     );
+    assert.match(
+      startup,
+      /Apply the queue's closing PR rule to the current PR/,
+    );
+    assert.match(
+      startup,
+      /author association must be `OWNER`, `MEMBER`, or `COLLABORATOR`/,
+    );
+    assert.match(
+      startup,
+      /closing keyword reference that `closingIssues` recognizes for the specific blocker in this repository/,
+    );
+    assert.match(
+      startup,
+      /If the closing reference was removed or points to another issue, the PR fails Gate for that blocker/,
+    );
     assert.match(startup, /Return BLOCKED if the prerequisite fails Gate/);
   });
 
