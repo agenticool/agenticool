@@ -14,7 +14,7 @@ Start from this packet on every run. If a required fact is missing or contradict
 
 1. Read the effective fetch and push URLs with `git remote get-url --all origin` and `git remote get-url --push --all origin`. Each must identify one URL for the supplied GitHub repository. Set `repo` to the GitHub owner/repo, `remote_url` to the verified effective push URL, and `trunk_ref` to the full trunk ref. Use the same command-local transport below for fetch, head checks, and push. Its explicit push URL prevents a `pushInsteadOf` rewrite, and the effective URL checks catch an `insteadOf` rewrite. It has no tracking refspec. Treat a destination mismatch as a blocker.
 2. Use a clean, owned worktree and verify the top level, the common directory, and that no Git operation is in progress. Use the verified delivery worktree only for read-only queries, fetching trunk objects and creating the detached fallback when needed. Leave its checkout untouched. Start both tool-managed and fallback worktrees at the verified trunk commit. Set `trunk_sha` from the packet and `stacker_path` to the new fallback path before running the bootstrap below. Check the registry before creating the fallback. For a tool-managed worktree, run the same trunk verification there before safely detaching at the verified commit.
-3. For each branch to write, apply the calling skill's ownership rules to the supplied claim or PR. Compare its local ref to the recorded local SHA or absence and stop if it changed. Set `branch_ref` to the full branch ref and `expected_remote` to the recorded full SHA (empty only for explicit `absent`). A registry entry for a target branch blocks a write, even when it is prunable or belongs to the delivery owner. A failed lookup or head mismatch also blocks the write. Before a rebase, compare the starting commit `old_head` to the expected remote head. For a published target these must match unless the packet authorizes a specific unpublished range and the verified remote head is its ancestor. Leave `unpublished_authorized` unset unless that range was authorized.
+3. For each branch to write, apply the calling skill's ownership rules to the supplied claim or PR. Compare its local ref to the recorded local SHA or absence and stop if it changed. Set `branch_ref` to the full branch ref and `expected_remote` to the recorded full SHA (empty only for explicit `absent`). A target branch held in any worktree blocks a write, including during a paused rebase or bisect. A missing checkout does not free a branch held in the registry or in its Git metadata. A failed lookup or head mismatch also blocks the write. Before a rebase, compare the starting commit `old_head` to the expected remote head. For a published target these must match unless the packet authorizes a specific unpublished range and the verified remote head is its ancestor. Leave `unpublished_authorized` unset unless that range was authorized.
 4. Fetch named refs as needed to read commit objects. Set `source_ref` to a verified full ref and use `fetch_ref "$source_ref"`. Require full SHAs and confirm their objects are commits. If the old parent is missing, fetch it from a surviving ref or the supplied PR's `refs/pull/<n>/head` and verify the commit. Stop if the supplied object cannot be recovered. Verify each old parent boundary against the supplied chain with `git merge-base --is-ancestor "$old_parent" "$old_head"`. Use the actual old boundary when the live parent advanced or its branch was deleted.
 5. For a supplied PR, use `gh api --hostname github.com "repos/$repo/pulls/$pr"`. Cross-check the head repo, branch, SHA, base repo and ref, state, and author where needed. For a missing PR, check the repository's open PRs for the exact head and stop on an unexpected match. Compare the head of an open layer to that layer's live branch. When sync has a merged anchor verify it through its PR as described below. The deleted branch does not need to resolve.
 6. Recheck the target and remote heads immediately before rebase and publication, including any live parent ref the operation depends on. After publishing, check the new head and parent remotely. If a parent moved during a write, report the changes that already took effect and stop. An explicit lease protects the target branch during the write. Keep that expectation if the lease rejects.
@@ -45,7 +45,7 @@ verify_transport() {
 }
 
 verify_target() {
-  local registry occupied
+  local record path main_path complete common_dir git_dir state held checkout_file
   case "$branch_ref" in
     refs/heads/*) ;;
     *) return 1 ;;
@@ -55,15 +55,47 @@ verify_target() {
     printf 'Cannot write trunk %s\n' "$branch_ref" >&2
     return 1
   fi
-  registry=$(git worktree list --porcelain) || return 1
-  occupied=$(printf '%s\n' "$registry" | awk -v ref="$branch_ref" '
-    /^worktree / { path = substr($0, 10) }
-    $0 == "branch " ref { print path }
-  ') || return 1
-  if [ -n "$occupied" ]; then
-    printf '%s is checked out at %s\n' "$branch_ref" "$occupied" >&2
-    return 1
-  fi
+  main_path=
+  complete=
+  while IFS= read -r -d '' record; do
+    case "$record" in
+      'worktree '*)
+        path=${record#worktree }
+        if [ -z "$main_path" ]; then
+          main_path=$path
+        fi
+        ;;
+      "branch $branch_ref")
+        printf '%s is checked out at %s\n' "$branch_ref" "$path" >&2
+        return 1
+        ;;
+      registry-complete) complete=yes ;;
+    esac
+  done < <(git worktree list --porcelain -z && printf 'registry-complete\0')
+  [ "$complete" = yes ] || return 1
+
+  # Rebase and bisect can hold a branch while the registry shows detached HEAD.
+  common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
+  for git_dir in "$common_dir" "$common_dir"/worktrees/*; do
+    [ -d "$git_dir" ] || continue
+    for state in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
+      [ -e "$git_dir/$state" ] || continue
+      held=$(cat "$git_dir/$state") || return 1
+      if [ "$held" != "$branch_ref" ] && [ "$held" != "${branch_ref#refs/heads/}" ]; then
+        continue
+      fi
+      path=$main_path
+      if [ "$git_dir" != "$common_dir" ]; then
+        checkout_file=$(cat "$git_dir/gitdir") || return 1
+        case "$checkout_file" in
+          /*) path=${checkout_file%/.git} ;;
+          *) path="$git_dir/${checkout_file%/.git}" ;;
+        esac
+      fi
+      printf '%s is held by %s at %s\n' "$branch_ref" "$state" "$path" >&2
+      return 1
+    done
+  done
 }
 
 verify_remote() {
@@ -111,17 +143,21 @@ verify_trunk_commit && git worktree add --detach "$stacker_path" "$trunk_sha"
 
 ## Choose the extension path
 
-Probe once with the following command. An unavailable extension leaves Git and PR bases sufficient. Never install software.
+Read the installed extension list without invoking the extension. Use the listed version to assess an eligible command. Use Git and PR bases if the listing fails or has no matching GitHub extension. Never install software.
 
 ```bash
-if gh stack --help >/dev/null 2>&1; then
+stack_version=
+if extensions=$(gh extension list); then
+  stack_version=$(printf '%s\n' "$extensions" | awk -F '\t' '$1 == "gh stack" && $2 == "github/gh-stack" { print $3 }')
+fi
+if [ -n "$stack_version" ]; then
   printf 'gh stack available\n'
 else
   printf 'gh stack unavailable\n'
 fi
 ```
 
-For native linking, a command requires evidence for the exact installed version and invocation. It must work in a linked worktree, require and write no persistent local stack state, and limit every remote side effect to the authorization. Help text alone is insufficient. No installed version is assumed safe. In v0.2.1, even PR-URL-only `link` enters stack mutation setup in a linked worktree and can migrate shared state. `view` can migrate it too. Use the Git and PR-base path for this version or when evidence is missing. See [v0.2.1 stack mutation setup](https://github.com/github/gh-stack/blob/v0.2.1/cmd/worktree_utils.go).
+For native linking, a command requires evidence for the exact installed version and invocation. It must work in a linked worktree, require and write no persistent local stack state, and limit every remote side effect to the authorization. The extension listing identifies the installed version. Require separate evidence for the exact command before invoking it, including any help or version flag. No installed version is assumed safe. In v0.2.1, even PR-URL-only `link` enters stack mutation setup in a linked worktree and can migrate shared state. `view` can migrate it too. Use the Git and PR-base path for this version or when evidence is missing. See [v0.2.1 stack mutation setup](https://github.com/github/gh-stack/blob/v0.2.1/cmd/worktree_utils.go).
 
 If an invocation is verified safe in a later version, use it only for an authorized link of already-open PRs whose URLs, order, bases and heads you verified. Require every affected PR to be in the packet. Use full PR URLs, the explicit base and remote, and skip any flag that opens or creates PRs. Only use native linking when the existing bases already match and the invocation cannot retarget them. After an error or ambiguous response, reread GitHub before reporting or doing anything else.
 
@@ -134,20 +170,20 @@ If an invocation is verified safe in a later version, use it only for an authori
 - **Link.** Verify the existing PRs from bottom to top. When no native command qualifies, use their immediate-parent PR bases as the stack. If a base needs changing and the packet authorizes the exact transition, use the PR-base procedure below. Report GitHub's resulting base chain and whether a native link was applied.
 
 ```bash
-verify_start && git switch --detach "$old_head" &&
+verify_target && verify_start && git switch --detach "$old_head" &&
   git -c rebase.updateRefs=false -c rebase.autoStash=false -c notes.rewrite.rebase=false rebase --rebase-merges --onto "$new_parent" "$old_parent"
 ```
 
 Publish only the supplied branch after the checks, with an explicit lease for either a previously verified SHA or remote absence. This command uses the full detached commit SHA in `new_head`. A push may have succeeded even when the client reports an error. Read back the target and stop with the observed value.
 
 ```bash
-verify_transport &&
+verify_target && verify_transport &&
   stack_git push --no-follow-tags --no-recurse-submodules "--force-with-lease=$branch_ref:$expected_remote" agenticool-stateless "$new_head:$branch_ref"
 ```
 
 ### PR bases
 
-Only change an existing open PR explicitly authorized by number, old base, and new base. The branch and PR must belong to the delivery owner under the calling skill's rules. A shared GitHub login alone does not convey authority. Set `pr`, `branch_ref`, `verified_head` and `new_parent` from the verified plan and the new commit SHAs. Set `old_base` and `new_base` to the short branch names from the authorized transition. The checks below verify the open PR and the live branch and parent immediately before the write. If the desired base is already in effect, report it and skip the write. GitHub's base edit has no expected-head lease. Read back the state, head and base even after a failed PATCH, and stop on concurrent changes or an uncertain result. Never overwrite a third base or retry a change you cannot verify. Leave PR creation, draft or review state, and merges to their owners.
+Only change an existing open PR explicitly authorized by number, old base, and new base. The branch and PR must belong to the delivery owner under the calling skill's rules. A shared GitHub login alone does not convey authority. Set `pr`, `branch_ref`, `verified_head` and `new_parent` from the verified plan and the new commit SHAs. Set `old_base` and `new_base` to the short branch names from the authorized transition. The checks below verify the open PR and the live branch and parent immediately before the write. If the desired base is already in effect, report it and skip the write. GitHub's base edit has no expected-head lease. Read back the PR state, head and base and check the live branch and new parent SHAs after the PATCH, including after an error. If either ref moved, report the observed SHAs and PR base and stop, including any base change that took effect. Never overwrite a third base or retry a change you cannot verify. Leave PR creation, draft or review state, and merges to their owners.
 
 ```bash
 verify_merged_anchor() {
@@ -174,14 +210,21 @@ verify_pr() {
 }
 
 change_pr_base() {
-  local patch_status=0
+  local patch_status=0 verification_status=0
   verify_target &&
     verify_remote "$branch_ref" "$verified_head" &&
     verify_remote "refs/heads/$new_base" "$new_parent" &&
     git merge-base --is-ancestor "$new_parent" "$verified_head" &&
     verify_pr "$old_base" || return 1
   gh api --hostname github.com -X PATCH "repos/$repo/pulls/$pr" -f "base=$new_base" >/dev/null || patch_status=$?
-  verify_pr "$new_base" || return 1
+  if verify_pr "$new_base"; then
+    printf 'PR #%s now targets %s\n' "$pr" "$new_base"
+  else
+    verification_status=1
+  fi
+  verify_remote "$branch_ref" "$verified_head" || verification_status=1
+  verify_remote "refs/heads/$new_base" "$new_parent" || verification_status=1
+  [ "$verification_status" -eq 0 ] || return 1
   return "$patch_status"
 }
 ```

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -48,8 +54,11 @@ for (const [index, path] of inBoth(
   );
   assert.ok(reference);
   assert.ok(role);
-  const reconcile = delegate.match(/^git update-ref --no-deref .*$/m)?.[0];
+  const [reconcile, resume] = [
+    ...delegate.matchAll(/^\x60\x60\x60bash\n([\s\S]*?)^\x60\x60\x60$/gm),
+  ].map((match) => match[1].trim());
   assert.ok(reconcile);
+  assert.ok(resume);
 
   test(`${tool} delegates once and returns authority before the caller reconciles`, () => {
     assert.ok(role.includes(path));
@@ -81,6 +90,7 @@ for (const [index, path] of inBoth(
       const syncer = join(root, 'syncer');
       const otherRemote = join(root, 'wrong-remote.git');
       const other = join(root, 'other worktree');
+      const held = join(root, 'held worktree');
       const upstream = join(root, 'upstream');
       const trunk = 'refs/heads/main';
       const first = 'refs/heads/agent/97-first';
@@ -130,10 +140,16 @@ for (const [index, path] of inBoth(
         repo: 'octo-user/widgets',
         pr: '20',
       };
-      // The fake CLI rejects every extension operation other than the probe.
+      // Listing extensions never dispatches the installed command.
       const fakeGh = `gh() {
-        if [ "$*" = 'stack --help' ]; then
-          return "$extension_status"
+        if [ "$*" = 'extension list' ]; then
+          if [ "$extension_status" = 0 ]; then
+            printf 'gh stack\\tgithub/gh-stack\\tv0.2.1\\n'
+          else
+            printf 'gh stack\\tlocal\\tdev\\n'
+            printf 'gh other\\tgithub/gh-stack\\tv0.2.1\\n'
+          fi
+          return
         fi
         printf '%s\\n' "$*" >> "$api_calls"
         case "$*" in
@@ -145,6 +161,9 @@ for (const [index, path] of inBoth(
             ;;
           'api --hostname github.com -X PATCH repos/octo-user/widgets/pulls/20 -f base=main')
             printf 'main' > "$pr_base"
+            if [ -n "$move_ref" ]; then
+              git --git-dir="$remote_url" update-ref "$move_ref" "$move_sha"
+            fi
             ;;
           *) return 1 ;;
         esac
@@ -176,6 +195,7 @@ for (const [index, path] of inBoth(
       ok(bootstrap, { stacker_path: stacker, trunk_sha: original }, owner);
       assert.equal(git(stacker, 'rev-parse', 'HEAD'), original);
       assert.equal(ok(probe), `gh stack ${extension}`);
+      assert.equal(existsSync(apiCalls), false);
       assert.match(
         run('verify_target', { branch_ref: trunk }).stderr,
         /Cannot write trunk/,
@@ -189,6 +209,52 @@ for (const [index, path] of inBoth(
         run('verify_target', { branch_ref: second }).stderr.includes(owner),
       );
       git(owner, 'switch', '--detach', upper);
+      git(owner, 'worktree', 'add', held, 'agent/97-second');
+      const pausedRebase = spawnSync(
+        'git',
+        [
+          '-c',
+          'rebase.updateRefs=false',
+          'rebase',
+          '--exec',
+          'false',
+          '--onto',
+          original,
+          lower,
+        ],
+        { cwd: held, encoding: 'utf8' },
+      );
+      assert.notEqual(pausedRebase.status, 0);
+      assert.match(pausedRebase.stderr, /execution failed/);
+      assert.equal(git(held, 'branch', '--show-current'), '');
+      const heldRef = {
+        branch_ref: second,
+        expected_remote: '',
+        new_head: upper,
+      };
+      assert.match(run('verify_target', heldRef).stderr, /held by rebase/);
+      assert.ok(run(push, heldRef).stderr.includes(held));
+      assert.match(
+        run(
+          reconcile,
+          { ...heldRef, recorded_local: upper, returned_head: lower },
+          owner,
+        ).stderr,
+        /held by rebase/,
+      );
+      assert.equal(git(owner, 'rev-parse', second), upper);
+      git(held, 'rebase', '--abort');
+
+      git(held, 'bisect', 'start', upper, original);
+      assert.equal(git(held, 'branch', '--show-current'), '');
+      assert.match(
+        run('verify_target', heldRef).stderr,
+        /held by BISECT_START/,
+      );
+      ok('verify_target', { branch_ref: first });
+      git(held, 'bisect', 'reset');
+      git(held, 'switch', '--detach', upper);
+
       const localRefs = git(owner, 'show-ref');
       const remoteHead = (/** @type {string} */ ref) =>
         git(remote, 'rev-parse', ref);
@@ -360,7 +426,8 @@ ${rebase}`,
       const recover = `verify_target
         verify_remote "$branch_ref" "$returned_head"
         verify_pr "$new_base"
-        ${reconcile}`;
+        ${reconcile}
+        ${resume}`;
       writeFileSync(prHead, synced);
       writeFileSync(prBase, 'unexpected-base');
       assert.match(
@@ -376,6 +443,26 @@ ${rebase}`,
       );
       assert.equal(remoteHead(second), synced);
       assert.equal(git(owner, 'show-ref'), localRefs);
+      for (const [ref, before, after] of [
+        [trunk, nextTrunk, synced],
+        [second, synced, nextTrunk],
+      ]) {
+        writeFileSync(prBase, prInputs.old_base);
+        const movedWhileRetargeting = run('change_pr_base', {
+          ...prInputs,
+          move_ref: ref,
+          move_sha: after,
+        });
+        assert.notEqual(movedWhileRetargeting.status, 0);
+        assert.match(movedWhileRetargeting.stdout, /PR #20 now targets main/);
+        assert.ok(
+          movedWhileRetargeting.stderr.includes(
+            `${ref} expected ${before}, found ${after}`,
+          ),
+        );
+        assert.equal(readFileSync(prBase, 'utf8'), 'main');
+        git(remote, 'update-ref', ref, before, after);
+      }
       writeFileSync(prBase, prInputs.old_base);
       ok('change_pr_base', prInputs);
       assert.equal(readFileSync(prBase, 'utf8'), 'main');
@@ -396,6 +483,16 @@ ${rebase}`,
       // The refs and PR base now account for the terminated stacker's writes.
       ok(recover, returnInputs, owner);
       assert.equal(git(owner, 'rev-parse', second), synced);
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), synced);
+      assert.equal(git(owner, 'branch', '--show-current'), '');
+      git(
+        owner,
+        'push',
+        `--force-with-lease=${second}:${synced}`,
+        'origin',
+        `HEAD:${second}`,
+      );
+      assert.equal(remoteHead(second), synced);
       assert.notEqual(run(recover, returnInputs, owner).status, 0);
       const reconciledRefs = git(owner, 'show-ref');
 
@@ -427,7 +524,7 @@ ${rebase}`,
       );
       assert.equal(git(owner, 'show-ref'), reconciledRefs);
       assert.equal(git(owner, 'rev-parse', 'unrelated'), upper);
-      assert.equal(git(owner, 'rev-parse', 'HEAD'), upper);
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), synced);
       assert.equal(git(human, 'symbolic-ref', 'HEAD'), trunk);
       assert.equal(git(human, 'rev-parse', 'HEAD'), original);
       assert.equal(git(other, 'symbolic-ref', 'HEAD'), blocked);
