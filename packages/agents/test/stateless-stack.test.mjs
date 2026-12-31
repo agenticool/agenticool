@@ -163,6 +163,9 @@ for (const [index, path] of inBoth(
             printf 'main' > "$pr_base"
             if [ -n "$move_ref" ]; then
               git --git-dir="$remote_url" update-ref "$move_ref" "$move_sha"
+              if [ "$move_ref" = "$branch_ref" ]; then
+                printf '%s' "$move_sha" > "$pr_head"
+              fi
             fi
             ;;
           *) return 1 ;;
@@ -253,6 +256,38 @@ for (const [index, path] of inBoth(
       );
       ok('verify_target', { branch_ref: first });
       git(held, 'bisect', 'reset');
+      git(held, 'switch', '-c', 'agent/97-rebase-holder');
+      const pausedRefUpdate = spawnSync(
+        'git',
+        [
+          'rebase',
+          '--update-refs',
+          '--exec',
+          'false',
+          '--onto',
+          original,
+          lower,
+        ],
+        { cwd: held, encoding: 'utf8' },
+      );
+      assert.notEqual(pausedRefUpdate.status, 0);
+      assert.match(pausedRefUpdate.stderr, /execution failed/);
+      assert.equal(git(held, 'branch', '--show-current'), '');
+      assert.match(
+        run('verify_target', heldRef).stderr,
+        /held by rebase-merge\/update-refs/,
+      );
+      assert.ok(run(push, heldRef).stderr.includes(held));
+      assert.match(
+        run(
+          reconcile,
+          { ...heldRef, recorded_local: upper, returned_head: lower },
+          owner,
+        ).stderr,
+        /held by rebase-merge\/update-refs/,
+      );
+      assert.equal(git(owner, 'rev-parse', second), upper);
+      git(held, 'rebase', '--abort');
       git(held, 'switch', '--detach', upper);
 
       const localRefs = git(owner, 'show-ref');
@@ -422,10 +457,13 @@ ${rebase}`,
         ...prInputs,
         returned_head: synced,
         recorded_local: upper,
+        delivery_head: upper,
+        accounted_head: upper,
       };
       const recover = `verify_target
         verify_remote "$branch_ref" "$returned_head"
-        verify_pr "$new_base"
+        current_pr=$(read_pr_state)
+        verify_pr "$current_pr" "$new_base"
         ${reconcile}
         ${resume}`;
       writeFileSync(prHead, synced);
@@ -461,7 +499,15 @@ ${rebase}`,
           ),
         );
         assert.equal(readFileSync(prBase, 'utf8'), 'main');
+        if (ref === second) {
+          assert.equal(readFileSync(prHead, 'utf8'), after);
+          assert.match(
+            movedWhileRetargeting.stderr,
+            /PR #20 verification failed/,
+          );
+        }
         git(remote, 'update-ref', ref, before, after);
+        writeFileSync(prHead, synced);
       }
       writeFileSync(prBase, prInputs.old_base);
       ok('change_pr_base', prInputs);
@@ -494,6 +540,48 @@ ${rebase}`,
       );
       assert.equal(remoteHead(second), synced);
       assert.notEqual(run(recover, returnInputs, owner).status, 0);
+
+      const unpublished = commit(owner, 'unpublished.txt');
+      const resumedInputs = { ...returnInputs, delivery_head: synced };
+      assert.equal(git(owner, 'status', '--porcelain'), '');
+      const movedCheckout = run(
+        reconcile,
+        { ...resumedInputs, recorded_local: synced },
+        owner,
+      );
+      assert.notEqual(movedCheckout.status, 0);
+      assert.match(movedCheckout.stderr, /Delivery checkout HEAD moved/);
+      assert.match(
+        run(resume, resumedInputs, owner).stderr,
+        /Delivery checkout HEAD moved/,
+      );
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), unpublished);
+      const unpublishedInputs = {
+        ...resumedInputs,
+        delivery_head: unpublished,
+        accounted_head: '',
+      };
+      const stranded = run(resume, unpublishedInputs, owner);
+      assert.notEqual(stranded.status, 0);
+      assert.ok(
+        stranded.stderr.includes(
+          `unpublished HEAD ${unpublished} without a branch`,
+        ),
+      );
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), unpublished);
+      git(owner, 'switch', '-c', 'recovery/unpublished');
+      assert.match(
+        run(resume, unpublishedInputs, owner).stderr,
+        /Delivery checkout HEAD is no longer detached/,
+      );
+      git(owner, 'switch', '--detach', unpublished);
+      ok(resume, unpublishedInputs, owner);
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), synced);
+      assert.equal(
+        git(owner, 'rev-parse', 'recovery/unpublished'),
+        unpublished,
+      );
+
       const reconciledRefs = git(owner, 'show-ref');
 
       // A remote move after inspection must fail the original lease.

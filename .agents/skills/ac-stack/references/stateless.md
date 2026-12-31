@@ -6,7 +6,7 @@ Read [Inspect before every mutation](../SKILL.md#inspect-before-every-mutation) 
 
 Start from this packet on every run. If a required fact is missing or contradicts Git or GitHub, return BLOCKED and report the mismatch.
 
-- Repository, owner and claim or PR that proves the owner's authority, operation (`inspect`, `build`, `link`, `rebase`, or `sync`), and the policy checkout path and SHA containing this procedure. Provide the delivery worktree's verified path and Git common directory, and an owned checkout for the stacker or permission for a detached fallback.
+- Repository, owner and claim or PR that proves the owner's authority, operation (`inspect`, `build`, `link`, `rebase`, or `sync`), and the policy checkout path and SHA containing this procedure. Provide the delivery worktree's verified path and Git common directory, its recorded HEAD for a write handoff, and an owned checkout for the stacker or permission for a detached fallback.
 - Trunk ref and current full SHA. Give each layer bottom to top with its full branch ref, starting commit SHA, expected remote SHA or explicit `absent`, previous parent ref and full SHA at the branch point, desired parent ref, and PR number or explicit `none`. Supply the desired parent SHA for any parent outside the operation. For each PR give the expected current base ref. For sync, give the merged PR number and its old head SHA. Owners can include read-only layers for inspection and as anchors.
 - The exact refs the owner lends for writes, initial local ref SHAs or `absent`, the exact PRs and any permitted old-to-new base changes, and explicit authorization for native linking if requested. When a supplied starting commit includes unpublished work, require the owner to identify and authorize that range. For a build supply the starting commit for each branch, even when it is the parent commit. Include the resolved `Policy:` line.
 
@@ -14,7 +14,7 @@ Start from this packet on every run. If a required fact is missing or contradict
 
 1. Read the effective fetch and push URLs with `git remote get-url --all origin` and `git remote get-url --push --all origin`. Each must identify one URL for the supplied GitHub repository. Set `repo` to the GitHub owner/repo, `remote_url` to the verified effective push URL, and `trunk_ref` to the full trunk ref. Use the same command-local transport below for fetch, head checks, and push. Its explicit push URL prevents a `pushInsteadOf` rewrite, and the effective URL checks catch an `insteadOf` rewrite. It has no tracking refspec. Treat a destination mismatch as a blocker.
 2. Use a clean, owned worktree and verify the top level, the common directory, and that no Git operation is in progress. Use the verified delivery worktree only for read-only queries, fetching trunk objects and creating the detached fallback when needed. Leave its checkout untouched. Start both tool-managed and fallback worktrees at the verified trunk commit. Set `trunk_sha` from the packet and `stacker_path` to the new fallback path before running the bootstrap below. Check the registry before creating the fallback. For a tool-managed worktree, run the same trunk verification there before safely detaching at the verified commit.
-3. For each branch to write, apply the calling skill's ownership rules to the supplied claim or PR. Compare its local ref to the recorded local SHA or absence and stop if it changed. Set `branch_ref` to the full branch ref and `expected_remote` to the recorded full SHA (empty only for explicit `absent`). A target branch held in any worktree blocks a write, including during a paused rebase or bisect. A missing checkout does not free a branch held in the registry or in its Git metadata. A failed lookup or head mismatch also blocks the write. Before a rebase, compare the starting commit `old_head` to the expected remote head. For a published target these must match unless the packet authorizes a specific unpublished range and the verified remote head is its ancestor. Leave `unpublished_authorized` unset unless that range was authorized.
+3. For each branch to write, apply the calling skill's ownership rules to the supplied claim or PR. Compare its local ref to the recorded local SHA or absence and stop if it changed. Set `branch_ref` to the full branch ref and `expected_remote` to the recorded full SHA (empty only for explicit `absent`). A target branch held in any worktree blocks a write, including during a paused rebase or bisect or when a paused rebase has scheduled a ref update. A missing checkout does not free a branch held in the registry or in its Git metadata. A failed lookup or head mismatch also blocks the write. Before a rebase, compare the starting commit `old_head` to the expected remote head. For a published target these must match unless the packet authorizes a specific unpublished range and the verified remote head is its ancestor. Leave `unpublished_authorized` unset unless that range was authorized.
 4. Fetch named refs as needed to read commit objects. Set `source_ref` to a verified full ref and use `fetch_ref "$source_ref"`. Require full SHAs and confirm their objects are commits. If the old parent is missing, fetch it from a surviving ref or the supplied PR's `refs/pull/<n>/head` and verify the commit. Stop if the supplied object cannot be recovered. Verify each old parent boundary against the supplied chain with `git merge-base --is-ancestor "$old_parent" "$old_head"`. Use the actual old boundary when the live parent advanced or its branch was deleted.
 5. For a supplied PR, use `gh api --hostname github.com "repos/$repo/pulls/$pr"`. Cross-check the head repo, branch, SHA, base repo and ref, state, and author where needed. For a missing PR, check the repository's open PRs for the exact head and stop on an unexpected match. Compare the head of an open layer to that layer's live branch. When sync has a merged anchor verify it through its PR as described below. The deleted branch does not need to resolve.
 6. Recheck the target and remote heads immediately before rebase and publication, including any live parent ref the operation depends on. After publishing, check the new head and parent remotely. If a parent moved during a write, report the changes that already took effect and stop. An explicit lease protects the target branch during the write. Keep that expectation if the lease rejects.
@@ -74,13 +74,18 @@ verify_target() {
   done < <(git worktree list --porcelain -z && printf 'registry-complete\0')
   [ "$complete" = yes ] || return 1
 
-  # Rebase and bisect can hold a branch while the registry shows detached HEAD.
+  # A paused operation can hold branch refs while the registry shows detached HEAD.
   common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || return 1
   for git_dir in "$common_dir" "$common_dir"/worktrees/*; do
     [ -d "$git_dir" ] || continue
-    for state in rebase-merge/head-name rebase-apply/head-name BISECT_START; do
+    for state in rebase-merge/head-name rebase-apply/head-name BISECT_START rebase-merge/update-refs; do
       [ -e "$git_dir/$state" ] || continue
-      held=$(cat "$git_dir/$state") || return 1
+      if [ "$state" = rebase-merge/update-refs ]; then
+        # Each pending update records the full ref and two object IDs.
+        held=$(awk -v ref="$branch_ref" 'NR % 3 == 1 && $0 == ref { print } END { if (NR % 3) exit 1 }' "$git_dir/$state") || return 1
+      else
+        held=$(cat "$git_dir/$state") || return 1
+      fi
       if [ "$held" != "$branch_ref" ] && [ "$held" != "${branch_ref#refs/heads/}" ]; then
         continue
       fi
@@ -96,6 +101,35 @@ verify_target() {
       return 1
     done
   done
+}
+
+verify_delivery_head() {
+  local actual
+  if git symbolic-ref --quiet HEAD >/dev/null; then
+    printf 'Delivery checkout HEAD is no longer detached\n' >&2
+    return 1
+  elif [ "$?" -ne 1 ]; then
+    return 1
+  fi
+  actual=$(git rev-parse --verify HEAD) || return 1
+  if [ "$actual" != "$delivery_head" ]; then
+    printf 'Delivery checkout HEAD moved from %s to %s\n' "$delivery_head" "$actual" >&2
+    return 1
+  fi
+}
+
+verify_delivery_resume() {
+  local retained
+  verify_delivery_head || return 1
+  if [ "$delivery_head" = "${accounted_head:-}" ] ||
+    git merge-base --is-ancestor "$delivery_head" "$returned_head"; then
+    return 0
+  fi
+  retained=$(git for-each-ref --contains "$delivery_head" --format='%(refname)' refs/heads/) || return 1
+  if [ -z "$retained" ]; then
+    printf 'Delivery checkout would leave unpublished HEAD %s without a branch\n' "$delivery_head" >&2
+    return 1
+  fi
 }
 
 verify_remote() {
@@ -198,11 +232,14 @@ verify_merged_anchor() {
   git merge-base --is-ancestor "$merge_commit" "$trunk_sha"
 }
 
+read_pr_state() {
+  gh api --hostname github.com "repos/$repo/pulls/$pr" --jq \
+    '[.state, .head.repo.full_name, .head.ref, .head.sha, .base.repo.full_name, .base.ref] | @tsv'
+}
+
 verify_pr() {
-  local actual expected
-  actual=$(gh api --hostname github.com "repos/$repo/pulls/$pr" --jq \
-    '[.state, .head.repo.full_name, .head.ref, .head.sha, .base.repo.full_name, .base.ref] | @tsv') || return 1
-  expected=$(printf 'open\t%s\t%s\t%s\t%s\t%s' "$repo" "${branch_ref#refs/heads/}" "$verified_head" "$repo" "$1")
+  local actual=$1 expected
+  expected=$(printf 'open\t%s\t%s\t%s\t%s\t%s' "$repo" "${branch_ref#refs/heads/}" "$verified_head" "$repo" "$2")
   if [ "$actual" != "$expected" ]; then
     printf 'PR #%s verification failed. Expected [%s], found [%s]\n' "$pr" "$expected" "$actual" >&2
     return 1
@@ -210,15 +247,17 @@ verify_pr() {
 }
 
 change_pr_base() {
-  local patch_status=0 verification_status=0
+  local observed patch_status=0 verification_status=0
   verify_target &&
     verify_remote "$branch_ref" "$verified_head" &&
     verify_remote "refs/heads/$new_base" "$new_parent" &&
     git merge-base --is-ancestor "$new_parent" "$verified_head" &&
-    verify_pr "$old_base" || return 1
+    observed=$(read_pr_state) &&
+    verify_pr "$observed" "$old_base" || return 1
   gh api --hostname github.com -X PATCH "repos/$repo/pulls/$pr" -f "base=$new_base" >/dev/null || patch_status=$?
-  if verify_pr "$new_base"; then
-    printf 'PR #%s now targets %s\n' "$pr" "$new_base"
+  if observed=$(read_pr_state); then
+    printf 'PR #%s now targets %s\n' "$pr" "${observed##*$'\t'}"
+    verify_pr "$observed" "$new_base" || verification_status=1
   else
     verification_status=1
   fi
