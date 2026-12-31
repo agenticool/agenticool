@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/agenticool/agenticool/compare/core-v0.3.0...core-v0.4.0) (2026-12-31)
+
+
+### Features
+
+* **agents:** add a stateless stacking subagent ([#121](https://github.com/agenticool/agenticool/issues/121)) ([c062f4f](https://github.com/agenticool/agenticool/commit/c062f4f1749493cda9c70bc34a9b070da6ca5480))
+
 ## [0.3.0](https://github.com/agenticool/agenticool/compare/core-v0.2.0...core-v0.3.0) (2026-12-25)
 
 

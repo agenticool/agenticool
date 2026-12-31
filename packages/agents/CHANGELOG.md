@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/agenticool/agenticool/compare/agents-v0.3.0...agents-v0.4.0) (2026-12-31)
+
+
+### Features
+
+* **agents:** add a stateless stacking subagent ([#121](https://github.com/agenticool/agenticool/issues/121)) ([c062f4f](https://github.com/agenticool/agenticool/commit/c062f4f1749493cda9c70bc34a9b070da6ca5480))
+
+
+### Bug Fixes
+
+* **agents:** reuse verified facts at implementer startup ([#119](https://github.com/agenticool/agenticool/issues/119)) ([73e23b6](https://github.com/agenticool/agenticool/commit/73e23b63d05ed34066f32e488f969ad0a616c10a))
+* **agents:** use compact queue output for sequential dispatch ([#120](https://github.com/agenticool/agenticool/issues/120)) ([7234d55](https://github.com/agenticool/agenticool/commit/7234d55aae38363ecfe59e965494bb809e9e4571))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.3.0 to ^0.4.0
+
 ## [0.3.0](https://github.com/agenticool/agenticool/compare/agents-v0.2.0...agents-v0.3.0) (2026-12-25)
 
 

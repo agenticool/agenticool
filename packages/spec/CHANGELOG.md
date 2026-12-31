@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.2](https://github.com/agenticool/agenticool/compare/spec-v0.2.1...spec-v0.2.2) (2026-12-31)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @agenticool/core bumped from ^0.3.0 to ^0.4.0
+
 ## [0.2.1](https://github.com/agenticool/agenticool/compare/spec-v0.2.0...spec-v0.2.1) (2026-12-25)
 
 
