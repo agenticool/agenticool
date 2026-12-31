@@ -756,17 +756,30 @@ test('routine dispatch starts with the compact queue in both tools', () => {
         deliver,
         'returned prerequisite fails that check',
         'Use the full ledger to diagnose',
-        'select eligible work',
+        'Exclude `resume` and `ready` rows that fail the prerequisite check',
+        'Keep `owned elsewhere` rows in selection order as decision points',
+        'even when their prerequisites are unmet',
+        'the same selection order as `--next`',
       ),
       path,
     );
     const parallel = section(content, 'Parallel exception');
+    for (const instructions of [deliver, parallel]) {
+      assert.ok(
+        lineWith(
+          instructions,
+          '`npx agenticool-dispatch queue <issue>`',
+          'applicable `--actor <delivery-agent>` or authorized `--resume <issue>`',
+        ),
+        path,
+      );
+    }
     assert.ok(
       lineWith(
         parallel,
         'explicit parallel request',
         'read the full ledger',
-        'the same selection order as `--next` to the remaining rows',
+        'the prerequisite check and selection order from [Deliver](#deliver)',
         'Resume eligible work first',
         'earlier `owned elsewhere` claim',
       ),
