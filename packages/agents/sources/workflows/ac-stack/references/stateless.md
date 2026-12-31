@@ -126,10 +126,22 @@ verify_delivery_resume() {
     return 0
   fi
   retained=$(git for-each-ref --contains "$delivery_head" --format='%(refname)' refs/heads/) || return 1
-  if [ -z "$retained" ]; then
-    printf 'Delivery checkout would leave unpublished HEAD %s without a branch\n' "$delivery_head" >&2
-    return 1
+  if [ -n "$retained" ]; then
+    return 0
   fi
+  if [ -n "${retaining_ref:-}" ] && [ -n "${retaining_sha:-}" ]; then
+    case "$retaining_ref" in
+      refs/heads/*) ;;
+      *) return 1 ;;
+    esac
+    git check-ref-format "$retaining_ref" || return 1
+    if git merge-base --is-ancestor "$delivery_head" "$retaining_sha"; then
+      verify_remote "$retaining_ref" "$retaining_sha"
+      return
+    fi
+  fi
+  printf 'Delivery checkout would leave unpublished HEAD %s without a branch\n' "$delivery_head" >&2
+  return 1
 }
 
 verify_remote() {

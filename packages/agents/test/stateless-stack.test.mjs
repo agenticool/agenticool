@@ -582,6 +582,58 @@ ${rebase}`,
         unpublished,
       );
 
+      // A detached rework of a published upper layer can resume on the lower layer.
+      const publishedRef = 'refs/heads/agent/97-remote-upper';
+      const publishedUpper = commit(owner, 'published-upper.txt');
+      git(owner, 'push', 'origin', `HEAD:${publishedRef}`);
+      assert.equal(git(owner, 'branch', '--show-current'), '');
+      assert.equal(
+        git(owner, 'for-each-ref', '--contains', publishedUpper, 'refs/heads/'),
+        '',
+      );
+      const publishedInputs = {
+        ...resumedInputs,
+        delivery_head: publishedUpper,
+        accounted_head: '',
+        retaining_ref: publishedRef,
+        retaining_sha: publishedUpper,
+      };
+
+      git(remote, 'update-ref', publishedRef, synced, publishedUpper);
+      const movedRetention = run(resume, publishedInputs, owner);
+      assert.notEqual(movedRetention.status, 0);
+      assert.ok(
+        movedRetention.stderr.includes(
+          `${publishedRef} expected ${publishedUpper}, found ${synced}`,
+        ),
+      );
+      assert.equal(
+        git(owner, 'rev-parse', 'refs/remotes/origin/agent/97-remote-upper'),
+        publishedUpper,
+      );
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), publishedUpper);
+      const unrelatedRetention = run(
+        resume,
+        { ...publishedInputs, retaining_sha: synced },
+        owner,
+      );
+      assert.notEqual(unrelatedRetention.status, 0);
+      assert.match(unrelatedRetention.stderr, /without a branch/);
+      git(remote, 'update-ref', '-d', publishedRef, synced);
+      const deletedRetention = run(resume, publishedInputs, owner);
+      assert.notEqual(deletedRetention.status, 0);
+      assert.match(deletedRetention.stderr, /found absent/);
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), publishedUpper);
+
+      git(remote, 'update-ref', publishedRef, publishedUpper);
+      ok(resume, publishedInputs, owner);
+      assert.equal(git(owner, 'rev-parse', 'HEAD'), synced);
+      assert.equal(remoteHead(publishedRef), publishedUpper);
+      assert.equal(
+        git(owner, 'for-each-ref', '--contains', publishedUpper, 'refs/heads/'),
+        '',
+      );
+
       const reconciledRefs = git(owner, 'show-ref');
 
       // A remote move after inspection must fail the original lease.
