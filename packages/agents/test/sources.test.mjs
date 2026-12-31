@@ -176,7 +176,8 @@ test('default delivery dispatches isolated implementers and keeps the main threa
       "leaf's ledger line",
       'actual base branch and SHA',
       'Owned by other running leaves:',
-      'reads its own issue',
+      'reads its own issue for missing or stale facts',
+      '[startup checklist](references/delivery.md#startup-checklist)',
       'never spawns another implementer',
     ])
       assert.ok(content.includes(requirement), `${path}: ${requirement}`);
